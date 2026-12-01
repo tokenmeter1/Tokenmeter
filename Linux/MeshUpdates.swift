@@ -118,7 +118,13 @@ final class UpdateStore {
             return TokenmeterService.json(shared.answer())
         }
         endpoint.route("GET", "/mesh/update") { request in
-            guard MeshStore.shared.member(signing: request) != nil else { return .text("Members of this mesh only.\n", code: 403) }
+            guard let member = MeshStore.shared.member(signing: request) else { return .text("Members of this mesh only.\n", code: 403) }
+            // Told to look (`look=1`) or to install (`install=1`) through another member: a relay passes on reads
+            // only, so a member this one's teller can't reach directly hears it this way.
+            if request.value("look") == "1" || request.value("install") == "1" {
+                let teller = request.value("from").flatMap { MeshStore.shared.state.keys[$0] } ?? MeshStore.shared.state.keys[member.id]
+                return TokenmeterService.json(shared.told(install: request.value("install") == "1", first: teller))
+            }
             return TokenmeterService.json(shared.handOver(platform: request.value("platform") ?? ServicePackage.platform))
         }
         endpoint.route("GET", "/mesh/update/package") { request in
@@ -132,10 +138,8 @@ final class UpdateStore {
         }
         endpoint.route("POST", "/mesh/update") { request in
             guard let member = MeshStore.shared.member(signing: request) else { return .text("Members of this mesh only.\n", code: 403) }
-            let install = request.fields["install"] as? Bool == true
-            let preferred = MeshStore.shared.state.keys[member.id]
-            Task { await shared.check(auto: !install, install: install, first: preferred) }
-            return TokenmeterService.json(shared.handOver(platform: ServicePackage.platform))
+            return TokenmeterService.json(shared.told(install: request.fields["install"] as? Bool == true,
+                                                      first: MeshStore.shared.state.keys[member.id]))
         }
         MeshStore.shared.settings = { shared.settings }
         MeshStore.shared.onSettings = { theirs in shared.take(theirs) }
@@ -373,6 +377,15 @@ final class UpdateStore {
     }
 
     private var summed: [String: (changed: Date, sum: String)] = [:]
+
+    /// A member said to look, or to install: this machine does, and answers at once how it stands. Without a
+    /// package: the teller reads only how it stands, and making this machine's own package (a Mac copies its
+    /// Tokenmeter.app into it) took longer than the teller waits, so the teller took it for unreachable.
+    func told(install: Bool, first: String?) -> HandOver {
+        Task { await self.check(auto: !install, install: install, first: first) }
+        return HandOver(version: "", sha256: "", running: StatusReport.appVersion, phase: phase, problem: problem,
+                        found: offer.map { MacService.newer($0.version, than: StatusReport.appVersion) ? $0.version : "" } ?? "")
+    }
 
     private func handOver(platform: String) -> HandOver {
         var answer = HandOver(version: "", sha256: "", running: StatusReport.appVersion, phase: phase, problem: problem,
@@ -959,13 +972,29 @@ final class UpdateStore {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.httpBody = try? JSONSerialization.data(withJSONObject: ["version": version, "install": install])
             let asked = request
-            if let (data, response) = try? await MeshFetch.data(for: asked, peer: key, relay: false), (response as? HTTPURLResponse)?.statusCode == 200,
-               let answer = try? JSONDecoder().decode(HandOver.self, from: data) {
+            // Its own addresses first, waiting the whole time even when it was lately read through another member;
+            // then through another member, as a read (a relay doesn't pass a POST on). A member reached only that
+            // way (a Mac the others reach and this machine doesn't) used to be left out without a word.
+            var answered: HandOver?
+            if let (data, response) = try? await MeshFetch.data(for: asked, peer: key, relay: false, direct: true),
+               (response as? HTTPURLResponse)?.statusCode == 200 {
+                answered = try? JSONDecoder().decode(HandOver.self, from: data)
+            }
+            if answered == nil, let read = self.url(key, "/mesh/update", [URLQueryItem(name: "platform", value: ServicePackage.platform),
+                                                                    URLQueryItem(name: install ? "install" : "look", value: "1"),
+                                                                    URLQueryItem(name: "from", value: mesh.state.machineID)]) {
+                var relayed = URLRequest(url: read)
+                relayed.timeoutInterval = 8
+                let passed = relayed
+                if let (data, response) = try? await MeshFetch.data(for: passed, peer: key), (response as? HTTPURLResponse)?.statusCode == 200 {
+                    answered = try? JSONDecoder().decode(HandOver.self, from: data)
+                }
+            }
+            if let answer = answered {
                 notes[member.id] = Note(version: answer.running, phase: "checking", problem: "", found: answer.found ?? "")
             } else {
-                // A member that reaches it passes it on.
                 notes[member.id] = Note(version: notes[member.id]?.version ?? member.version, phase: "idle",
-                                        problem: install ? "not reached from here; a member that reaches it tells it" : "")
+                                        problem: install ? "not reached from here; a member that reaches it tells it" : "not reached from here or through another machine")
             }
         }
     }
