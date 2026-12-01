@@ -23,18 +23,34 @@ kill -0 $service 2>/dev/null || { cat "$home/log" >&2; fail "the service didn't 
 
 ticks() { awk '{ sub(/.*\) /, ""); print $12 + $13 }' /proc/$service/stat; }
 switches() { cat /proc/$service/task/*/status 2>/dev/null | awk '/ctxt_switches/ { n += $2 } END { print n + 0 }'; }
+# Its own wake-ups (it went to sleep) and the times another program took the processor from it, apart.
+woke() { cat /proc/$service/task/*/status 2>/dev/null | awk '/^voluntary_ctxt_switches/ { n += $2 } END { print n + 0 }'; }
+# Per thread: id, name, wake-ups, taken from it.
+threads() { for task in /proc/$service/task/*; do printf '%s %s ' "${task##*/}" "$(tr ' ' _ < "$task/comm")"; awk '/^voluntary/ { v = $2 } /^nonvoluntary/ { n = $2 } END { print v, n }' "$task/status"; done 2>/dev/null | sort; }
+# The machine's processor time in ticks: all of it, and the part spent idle or waiting.
+machine() { awk '/^cpu / { print $2 + $3 + $4 + $5 + $6 + $7 + $8 + $9 }' /proc/stat; }
 files() { ls /proc/$service/fd | wc -l; }
 memory() { awk '/VmRSS/ { print int($2 / 1024) }' /proc/$service/status; }
 
-ticks0=$(ticks); switches0=$(switches); files0=$(files); memory0=$(memory)
+ticks0=$(ticks); switches0=$(switches); woke0=$(woke); files0=$(files); memory0=$(memory); threads > "$home/threads0"; machine0=$(machine); idle0=$(awk '/^cpu / { print $5 + $6 }' /proc/stat)
 sleep "$seconds"
-ticks1=$(ticks); switches1=$(switches); files1=$(files); memory1=$(memory)
+ticks1=$(ticks); switches1=$(switches); woke1=$(woke); files1=$(files); memory1=$(memory); threads > "$home/threads1"; machine1=$(machine); idle1=$(awk '/^cpu / { print $5 + $6 }' /proc/stat)
 hz=$(getconf CLK_TCK)
 
 # Hundredths of a percent of one core, to stay in whole numbers.
 cpu=$(( (ticks1 - ticks0) * 10000 / hz / seconds ))
 wakes=$(( (switches1 - switches0) / seconds ))
 echo "Idle for $seconds s: $((cpu / 100)).$(printf %02d $((cpu % 100)))% of a core, $wakes wake-ups a second, $files1 files open (was $files0), $memory1 MB (was $memory0)"
+# What a reader needs when the wake-ups are over: its own against the ones another program caused, which threads,
+# and how busy the machine was meanwhile.
+own=$(( (woke1 - woke0) / seconds ))
+busy=$(echo "$machine0 $machine1 $idle0 $idle1" | awk '{ all = $2 - $1; print (all > 0 ? int(100 * (all - ($4 - $3)) / all) : 0) }')
+echo "  $own of them its own, $((wakes - own)) the processor taken by another program; the machine was ${busy}% busy on $(nproc) processors"
+join "$home/threads0" "$home/threads1" | awk -v s="$seconds" '{ v = ($6 - $3) / s; n = ($7 - $4) / s; if (v + n >= 0.5) printf "  thread %s %s: %.1f own, %.1f taken a second\n", $1, $2, v, n }'
+if [ "$wakes" -gt 60 ]; then
+    echo "  The programs using the processor:"
+    ps -eo pid,etimes,pcpu,args --sort=-pcpu | head -12 | cut -c1-160 | sed 's/^/    /'
+fi
 
 [ "$cpu" -le 100 ] || fail "the idle service uses more than 1% of a core"
 [ "$wakes" -le 60 ] || fail "the idle service wakes more than 60 times a second"
