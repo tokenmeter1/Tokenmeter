@@ -48,7 +48,7 @@ enum CommandPalette {
         /// - "gizmo-explain": Explain mode on the page showing (Gizmo explains whatever the pointer is on);
         /// - "setup-fix:<fix>": a button of the Setup page or of Welcome's tour (App/SetupMap.swift, `SetupMap.fix`);
         /// - "tour": Welcome, on the first step of Gizmo's tour;
-        /// - "connect-agent", "add-engine", "watch-live" (Performance with Watch live on), "login" (start at login), "setup:show" (Welcome).
+        /// - "connect-agent", "add-engine", "pin-strip" (the pinned strip, shown or put away), "watch-live" (Performance with Watch live on), "login" (start at login), "setup:show" (Welcome).
         let action: String
     }
 
@@ -124,6 +124,8 @@ enum CommandPalette {
                  tone: "violet", action: "page:mesh"),
             Item(id: "add-engine", group: .actions, title: "Add a Server on Another Port", detail: mac ? "saved engine" : "Engines",
                  keywords: "engine port address", tone: "violet", action: "add-engine"),
+            Item(id: "pin-strip", group: .actions, title: "Pin a Strip Above Other Windows", detail: "speed, queue, GPU and power while you work elsewhere",
+                 keywords: "pinned strip always on top float mini small window overlay hud", tone: "violet", action: "pin-strip"),
             Item(id: "watch-live", group: .actions, title: "Watch Live", detail: "answers streaming through an Engine Proxy, piece by piece",
                  keywords: "waterfall stream streaming tokens pieces live proxy", tone: "violet", action: "watch-live"),
             Item(id: "setup", group: .actions, title: "Show Welcome", detail: "what Tokenmeter is for, and getting set up",

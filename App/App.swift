@@ -339,7 +339,10 @@ enum MenuBarIcon {
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
-        Task { @MainActor in AppStore.shared.bootstrap() }
+        Task { @MainActor in
+            AppStore.shared.bootstrap()
+            PinnedStrip.shared.restore()
+        }
     }
 
     /// Usage is saved a few seconds after each request; whatever is still waiting is saved before quitting.

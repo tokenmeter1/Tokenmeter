@@ -504,6 +504,16 @@ Servers added by hand, with buttons to see their usage, edit or remove them. See
 
 ![Engines page on Linux](../images/linux-engines.png)
 
+## Pinned strip
+
+A small strip that stays above your other windows with four figures: the speed, the requests waiting, the GPU and the power. It is for watching a model while you work somewhere else. Open the command palette (**⌘K** or **Ctrl K**) and choose **Pin a Strip Above Other Windows**; the same entry puts it away, and so does its ×. Drag it where you want it. It comes back in the same place the next time Tokenmeter opens, if it was showing. A click on it (a double-click on the Mac) brings the main window forward.
+
+![The pinned strip](../images/pinned-strip.png)
+
+The figures are the ones the menu bar, the notification area icon and the sidebar show: every server that is up, here and on the machines of your mesh, and this machine's GPU and power. A figure nobody reports is a dash, never a zero. It asks the service nothing of its own.
+
+On Linux under Wayland a window cannot put itself above the others; the desktop decides. On Plasma, press **Alt F3** with the strip focused and choose **More Actions › Keep Above Others** (once: Plasma remembers it with a window rule if you add one for "Tokenmeter Strip"). Under X11 it stays on top by itself.
+
 ## Keyboard and screen readers
 
 Since 0.9.8 the parts every page is built from say what they are to a screen reader (Orca on Linux, VoiceOver on the Mac): a figure is read with its caption ("Total Throughput: 218.1 tok/s", or that it is not known and why), a table row as its headings and cells, a meter with its value, and a chart as one sentence, such as *GPU load over time. 3 lines. tower: now 62%, between 20 and 90%.* The Machine Room's campus is described in words too: what is running, each machine, then each building with the line its label carries.
