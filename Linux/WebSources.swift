@@ -1765,7 +1765,7 @@ pages.usage = {
                   ${num(costs.twinsCost) ? figure("$" + costs.twinsCost.toFixed(2), "on each model's cloud twin") : ""}
                 </div>${twins ? `<div class="rows" style="margin-top:12px">${twins}</div>` : ""}</div>`;
         }
-        return `<h1 class="row">Usage<span class="grow"></span>${shareButton("usage", { range: "last7Days" }, "Share")} ${shareButton("speed", { range: "last30Days" }, "Share Speed")} ${shareButton("gizmo", {}, "Share Gizmo")}</h1><p class="sub">Tokens on every machine of the mesh${num(usage.streak) && usage.streak > 1 ? ` · ${usage.streak} days in a row` : ""}</p>
+        return `<h1 class="row">Usage<span class="grow"></span>${shareButton("usage", { range: "last7Days" }, "Share")} ${shareButton("week", {}, "Week in Review")} ${shareButton("speed", { range: "last30Days" }, "Share Speed")} ${shareButton("gizmo", {}, "Share Gizmo")}</h1><p class="sub">Tokens on every machine of the mesh${num(usage.streak) && usage.streak > 1 ? ` · ${usage.streak} days in a row` : ""}</p>
             <div class="card"><div class="figures" style="margin-top:0">
               ${figure(tokens(today.output), "Written today", "", "usage.tokens")}
               ${figure(tokens(today.prompt), "Read today", "", "usage.tokens")}
@@ -5809,9 +5809,11 @@ function body(c, answer, card, W, H, pad, area, clock) {
     var lines = card.lines || []
     for (var i = 0; i < lines.length; i++) {
         var first = i === 0 && !card.headline && card.kind !== "doctor"
-        var rowsOf = wrap(c, lines[i], W - pad * 2, 15, first ? "bold" : "normal", 4)
+        // Beside a chart, bars or a table the lines keep to the left column.
+        var lineW = sided ? colW : W - pad * 2
+        var rowsOf = wrap(c, lines[i], lineW, 15, first ? "bold" : "normal", 4)
         for (var li = 0; li < rowsOf.length; li++) {
-            text(c, rowsOf[li], pad, y + 16, first ? C.ink : C.muted, 15, first ? "bold" : "normal", W - pad * 2)
+            text(c, rowsOf[li], pad, y + 16, first ? C.ink : C.muted, 15, first ? "bold" : "normal", lineW)
             y += 21
         }
         y += 6

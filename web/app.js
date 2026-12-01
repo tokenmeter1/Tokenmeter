@@ -1391,7 +1391,7 @@ pages.usage = {
                   ${num(costs.twinsCost) ? figure("$" + costs.twinsCost.toFixed(2), "on each model's cloud twin") : ""}
                 </div>${twins ? `<div class="rows" style="margin-top:12px">${twins}</div>` : ""}</div>`;
         }
-        return `<h1 class="row">Usage<span class="grow"></span>${shareButton("usage", { range: "last7Days" }, "Share")} ${shareButton("speed", { range: "last30Days" }, "Share Speed")} ${shareButton("gizmo", {}, "Share Gizmo")}</h1><p class="sub">Tokens on every machine of the mesh${num(usage.streak) && usage.streak > 1 ? ` · ${usage.streak} days in a row` : ""}</p>
+        return `<h1 class="row">Usage<span class="grow"></span>${shareButton("usage", { range: "last7Days" }, "Share")} ${shareButton("week", {}, "Week in Review")} ${shareButton("speed", { range: "last30Days" }, "Share Speed")} ${shareButton("gizmo", {}, "Share Gizmo")}</h1><p class="sub">Tokens on every machine of the mesh${num(usage.streak) && usage.streak > 1 ? ` · ${usage.streak} days in a row` : ""}</p>
             <div class="card"><div class="figures" style="margin-top:0">
               ${figure(tokens(today.output), "Written today", "", "usage.tokens")}
               ${figure(tokens(today.prompt), "Read today", "", "usage.tokens")}
