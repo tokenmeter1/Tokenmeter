@@ -129,6 +129,9 @@ struct Insight: Codable, Equatable, Identifiable {
     /// The connected machine it was found on, by name; nil on this machine. Set where the fleet's findings are
     /// put together, never by the machine that found it.
     var machine: String? = nil
+    /// What the finding's own button does, as the command palette names actions ("connect-agent:docker"); nil
+    /// for a finding with nothing to do but look.
+    var action: String? = nil
 
     /// "Qwen3-Coder-30B · llama.cpp · localhost:8080", and "· on spark" for another machine's.
     var subject: String { ([model, engine, server] + [machine.map { "on \($0)" } ?? ""]).filter { !$0.isEmpty }.joined(separator: " · ") }
@@ -164,6 +167,8 @@ enum Insights {
         var footprint: [FootprintRules.Finding] = []
         /// What the cost rules found (spikes, new keys, caps), with their factors as evidence.
         var spending: [Insight] = []
+        /// Callers of an Engine Proxy that no agent's reporter names (see `UnnamedCallers`).
+        var unnamed: [Insight] = []
     }
 
     struct Result: Equatable {
@@ -206,6 +211,7 @@ enum Insights {
         found += queuing(input)
         found += FootprintRules.insights(input.footprint, now: input.now)
         found += input.spending
+        found += input.unnamed
         return Result(found: found, learning: learning)
     }
 
@@ -529,7 +535,8 @@ enum Insights {
             let result = Insights.detect(Insights.Input(rows: RequestLogStore.shared.rows(since: earliest),
                                                         servers: EngineMonitor.shared.servers.map(StatusReport.server),
                                                         now: now, sensitivity: level, widened: widened, changes: changes,
-                                                        footprint: SelfWatch.shared.findings, spending: SpendLedger.shared.findings(now: now)))
+                                                        footprint: SelfWatch.shared.findings, spending: SpendLedger.shared.findings(now: now),
+                                                        unnamed: ProxyStore.shared.unnamed(now: now)))
             apply(result.found, now: now)
             learning = result.learning
         }

@@ -27,6 +27,7 @@ extension AppStore {
         case "settings":
             openSettings(part: rest)
         case "connect-agent":
+            connectAgentPlace = rest
             connectAgentAsked = true
             page = .agents
         case "add-engine":

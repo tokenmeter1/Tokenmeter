@@ -29,7 +29,7 @@ For an agent whose reporter can't time requests, or to see every request whateve
 
 ## Connect an Agent
 
-**Connect an Agent…** (on the Agents page) puts everything an agent needs in one place. Pick the agent and where it runs: **On This Computer** (On This Mac), **In a Docker Container**, or **On a VM or Another Computer**.
+**Connect an Agent…** (on the Agents page) puts everything an agent needs in one place. Pick the agent and where it runs: **On This Computer** (On This Mac), **In a Docker Container**, or **On a VM or Another Computer**. When Insights notices a container or another computer calling a model without a reporter, its finding opens this at the right place.
 
 1. **Point the agent at the model.** It shows the model's address to use as the agent's base URL from there. Inside a container, `127.0.0.1` is the container itself: on Linux the address is Docker's bridge (`172.17.0.1`), or `host.docker.internal` when the container was started with `--add-host=host.docker.internal:host-gateway`; on a Mac, `host.docker.internal`. A VM or another computer gets this computer's network addresses. On Linux, Tokenmeter also sees when the model listens on `127.0.0.1` only, which a container or VM can't reach, and offers to open its [proxy](Proxy-Mode.md) in front of the model to them, with **Undo**.
 2. **Let it report who is calling.** On this computer, install the reporter (or choose the agent's folder). In a container or a VM, the steps below.

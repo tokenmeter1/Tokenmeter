@@ -94,6 +94,9 @@ final class ProxyStore: ObservableObject {
     /// The address each proxy's latest connection came from, and when, by listen port: Connect an Agent's
     /// "a request reached the model from the container".
     private(set) var peers: [Int: (address: String, time: Date)] = [:]
+    /// Who called the proxies from another address than this machine's, in this run of Tokenmeter: what Insights'
+    /// "isn't named" finding is made from.
+    private(set) var callers: [ProxyCaller] = []
     #if canImport(Network)
     private var listeners: [UUID: NWListener] = [:]
     private let queue = DispatchQueue(label: "tokenmeter.proxy")
@@ -166,6 +169,19 @@ final class ProxyStore: ObservableObject {
 
     /// Notes where a connection to a proxy came from.
     func heard(_ address: String, listenPort: Int) { peers[listenPort] = (address, Date()) }
+
+    /// Notes a request a proxy passed on for another address than this machine's own.
+    func called(from address: String, listenPort: Int, server: String, model: String, at: Date) {
+        guard !LocalHost.isThisMac(UnnamedCallers.plain(address)) else { return }
+        callers = UnnamedCallers.noted(callers, address: address, listenPort: listenPort, server: server, model: model, at: at)
+    }
+
+    /// The callers no agent's reporter names, as findings. Other machines that run Tokenmeter name their own agents.
+    func unnamed(now: Date) -> [Insight] {
+        let machines = Set(FleetStore.shared.peers.map { UnnamedCallers.plain(FleetStore.hostOnly($0.address)) })
+        return UnnamedCallers.findings(callers: callers, agents: ElsewhereStore.shared.agents,
+                                       known: { LocalHost.isThisMac($0) || machines.contains($0) }, now: now)
+    }
 
     /// Notes that a proxy passed on a request from `client`.
     func saw(_ client: String, listenPort: Int, server: String, at: Date) {
@@ -258,7 +274,7 @@ final class ProxyStore: ObservableObject {
                     Task { @MainActor in ProxyStore.shared.heard(peer, listenPort: route.listenPort) }
                 }
                 connection.start(queue: queue)
-                ProxyExchange(client: connection, route: route).readRequest(Data())
+                ProxyExchange(client: connection, route: route, peer: Self.address(connection.endpoint)).readRequest(Data())
             }
             listener.start(queue: queue)
             listeners[route.id] = listener
@@ -301,7 +317,7 @@ final class ProxyStore: ObservableObject {
                 if route.network, !ProxyRoute.letsIn(connection.peer) { return connection.cancel() }
                 let peer = connection.peer
                 Task { @MainActor in ProxyStore.shared.heard(peer, listenPort: route.listenPort) }
-                ProxyExchange(client: connection, route: route).readRequest(Data())
+                ProxyExchange(client: connection, route: route, peer: peer).readRequest(Data())
             }
             listeners[route.id] = listener
             problems[route.id] = nil
@@ -346,6 +362,8 @@ final class ProxyExchange: NSObject, URLSessionDataDelegate, @unchecked Sendable
 
     private let client: any ProxyClient
     private let route: ProxyRoute
+    /// The address the client connected from (Engine Proxy only).
+    private let peer: String?
     private let started = Date()
     private var firstByte: Date?
     private var sniffer = ProxySniffer()
@@ -374,9 +392,10 @@ final class ProxyExchange: NSObject, URLSessionDataDelegate, @unchecked Sendable
     /// This request's number in the waterfall, while Watch live is on (`LiveTap`); touched on the session's queue.
     private var live: Int?
 
-    init(client: any ProxyClient, route: ProxyRoute) {
+    init(client: any ProxyClient, route: ProxyRoute, peer: String? = nil) {
         self.client = client
         self.route = route
+        self.peer = peer
         mcp = nil
     }
 
@@ -384,6 +403,7 @@ final class ProxyExchange: NSObject, URLSessionDataDelegate, @unchecked Sendable
     init(client: any ProxyClient, mcp route: MCPRoute) {
         self.client = client
         self.route = route.passing
+        peer = nil
         mcp = route
     }
 
@@ -643,7 +663,9 @@ final class ProxyExchange: NSObject, URLSessionDataDelegate, @unchecked Sendable
         timing.cacheWritten = sniffer.cacheWritten
         timing.key = keyPrint
         let port = self.route.listenPort
+        let peer = self.peer
         Task { @MainActor in
+            if let peer { ProxyStore.shared.called(from: peer, listenPort: port, server: note.server, model: note.model, at: now) }
             if note.tokens > 0 { RequestLedger.shared.note(note) }
             RequestLogStore.shared.addOutside(timing)
             ProxyStore.shared.saw(note.client, listenPort: port, server: note.server, at: now)

@@ -55,7 +55,7 @@ let sources = [
     "App/AgentTrace.swift",
     "App/ToolStats.swift",
     "App/Facility.swift",
-    "App/Insights.swift", "App/Changes.swift", "App/Forecasts.swift", "App/Visibility.swift", "App/Topology.swift",
+    "App/Insights.swift", "App/UnnamedCallers.swift", "App/Changes.swift", "App/Forecasts.swift", "App/Visibility.swift", "App/Topology.swift",
     "App/Fleet.swift",
     "App/Mesh.swift",
     "App/MeshCrypto.swift",

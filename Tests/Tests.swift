@@ -131,6 +131,7 @@ enum Tests {
         confidence()
         telemetryCoverage()
         insights()
+        unnamedCallers()
         changes()
         forecasts()
         visibility()

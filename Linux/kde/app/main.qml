@@ -199,7 +199,7 @@ ApplicationWindow {
             break
         case "connect-agent":
             current = "agents"; agentsSlot.active = true
-            Qt.callLater(function () { agentsSlot.item.connectAgent() })
+            Qt.callLater(function () { agentsSlot.item.connectAgent(rest) })
             break
         case "watch-live":
             current = "performance"; performanceSlot.active = true
@@ -836,7 +836,7 @@ ApplicationWindow {
             }
             LazyPage { id: sessionsSlot; sourceComponent: SessionsPage { backend: window.service; active: sessionsSlot.current && window.shown } }
             LazyPage { id: labSlot; sourceComponent: LabPage { backend: window.service; active: labSlot.current && window.shown } }
-            LazyPage { sourceComponent: InsightsPage { backend: window.service; onDoctorRequested: window.current = "server:here" } }
+            LazyPage { sourceComponent: InsightsPage { backend: window.service; onDoctorRequested: window.current = "server:here"; onActionRequested: function (action) { window.perform(action) } } }
             LazyPage { id: agentsSlot; sourceComponent: AgentsPage { backend: window.service; active: agentsSlot.current && window.shown } }
             LazyPage {
                 id: meshSlot
