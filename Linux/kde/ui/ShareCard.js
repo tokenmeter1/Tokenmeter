@@ -532,9 +532,11 @@ function body(c, answer, card, W, H, pad, area, clock) {
     var lines = card.lines || []
     for (var i = 0; i < lines.length; i++) {
         var first = i === 0 && !card.headline && card.kind !== "doctor"
-        var rowsOf = wrap(c, lines[i], W - pad * 2, 15, first ? "bold" : "normal", 4)
+        // Beside a chart, bars or a table the lines keep to the left column.
+        var lineW = sided ? colW : W - pad * 2
+        var rowsOf = wrap(c, lines[i], lineW, 15, first ? "bold" : "normal", 4)
         for (var li = 0; li < rowsOf.length; li++) {
-            text(c, rowsOf[li], pad, y + 16, first ? C.ink : C.muted, 15, first ? "bold" : "normal", W - pad * 2)
+            text(c, rowsOf[li], pad, y + 16, first ? C.ink : C.muted, 15, first ? "bold" : "normal", lineW)
             y += 21
         }
         y += 6
