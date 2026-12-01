@@ -1,0 +1,1072 @@
+{
+  "at" : 1796084205.216992,
+  "cards" : [
+    {
+      "action" : "connect-agent",
+      "button" : "Install the Reporter",
+      "detail" : "Codex has no reporter: its sessions and tool calls are unseen.",
+      "id" : "reporter|codex",
+      "ports" : "~\/.tokenmeter\/reports",
+      "title" : "Reporter",
+      "tone" : "amber"
+    },
+    {
+      "action" : "copy:http:\/\/127.0.0.1:8081\/v1",
+      "button" : "Copy Address",
+      "detail" : "oh-my-pi still calls llama.cpp on :8080. Point it at http:\/\/127.0.0.1:8081\/v1.",
+      "id" : "engine|oh-my-pi|localhost:8080",
+      "ports" : "in :8081 · out :8080",
+      "title" : "Engine Proxy",
+      "tone" : "amber"
+    },
+    {
+      "action" : "setup-fix:mcp|~\/.claude.json|search",
+      "button" : "Route Through the MCP Proxy",
+      "detail" : "search is called directly by Claude Code. Route it through :9101?",
+      "id" : "mcp|~\/.claude.json|search",
+      "ports" : "in :9101 · out :3000",
+      "title" : "MCP Proxy",
+      "tone" : "amber"
+    }
+  ],
+  "gizmo" : "Codex has no reporter yet, so I can't see its sessions or tools. It takes a minute to add.",
+  "improve" : 3,
+  "lines" : 7,
+  "machine" : "forge",
+  "machineID" : "here",
+  "machines" : [
+    {
+      "id" : "here",
+      "name" : "forge"
+    },
+    {
+      "id" : "m-studio",
+      "name" : "studio"
+    },
+    {
+      "id" : "m-anvil",
+      "name" : "anvil"
+    }
+  ],
+  "mood" : "concerned",
+  "remote" : false,
+  "seen" : 4,
+  "sheet" : {
+    "edges" : [
+      {
+        "dim" : false,
+        "id" : "trace|claude-code",
+        "kind" : "trace",
+        "label" : "",
+        "labelAnchor" : "middle",
+        "labelX" : 0,
+        "labelY" : 0,
+        "points" : [
+          40,
+          136,
+          18,
+          136,
+          18,
+          45,
+          40,
+          45
+        ],
+        "tag" : "",
+        "tagX" : 0,
+        "tagY" : 0,
+        "tone" : "green"
+      },
+      {
+        "dim" : false,
+        "id" : "in|claude-code|0",
+        "kind" : "pipe",
+        "label" : "",
+        "labelAnchor" : "middle",
+        "labelX" : 0,
+        "labelY" : 0,
+        "points" : [
+          255,
+          150,
+          335,
+          150
+        ],
+        "tag" : "→ :8081",
+        "tagX" : 295,
+        "tagY" : 136,
+        "tone" : "violet"
+      },
+      {
+        "dim" : false,
+        "id" : "out|claude-code|0",
+        "kind" : "pipe",
+        "label" : "",
+        "labelAnchor" : "middle",
+        "labelX" : 0,
+        "labelY" : 0,
+        "points" : [
+          550,
+          150,
+          640,
+          150
+        ],
+        "tag" : "→ :8080",
+        "tagX" : 595,
+        "tagY" : 136,
+        "tone" : "violet"
+      },
+      {
+        "dim" : false,
+        "id" : "direct|claude-code|1",
+        "kind" : "direct",
+        "label" : "called directly: tool time unseen",
+        "labelAnchor" : "middle",
+        "labelX" : 442.5,
+        "labelY" : 311,
+        "points" : [
+          255,
+          246,
+          317,
+          294,
+          568,
+          294,
+          640,
+          246
+        ],
+        "tag" : "",
+        "tagX" : 0,
+        "tagY" : 0,
+        "tone" : "amber"
+      },
+      {
+        "dim" : false,
+        "id" : "in|claude-code|2",
+        "kind" : "pipe",
+        "label" : "",
+        "labelAnchor" : "middle",
+        "labelX" : 0,
+        "labelY" : 0,
+        "points" : [
+          255,
+          368,
+          335,
+          368
+        ],
+        "tag" : "→ :9100",
+        "tagX" : 295,
+        "tagY" : 354,
+        "tone" : "violet"
+      },
+      {
+        "dim" : false,
+        "id" : "out|claude-code|2",
+        "kind" : "pipe",
+        "label" : "",
+        "labelAnchor" : "middle",
+        "labelX" : 0,
+        "labelY" : 0,
+        "points" : [
+          550,
+          368,
+          640,
+          368
+        ],
+        "tag" : "→ :3100",
+        "tagX" : 595,
+        "tagY" : 354,
+        "tone" : "violet"
+      },
+      {
+        "dim" : false,
+        "id" : "trace|oh-my-pi",
+        "kind" : "trace",
+        "label" : "",
+        "labelAnchor" : "middle",
+        "labelX" : 0,
+        "labelY" : 0,
+        "points" : [
+          40,
+          464,
+          18,
+          464,
+          18,
+          45,
+          40,
+          45
+        ],
+        "tag" : "",
+        "tagX" : 0,
+        "tagY" : 0,
+        "tone" : "green"
+      },
+      {
+        "dim" : false,
+        "id" : "direct|oh-my-pi|0",
+        "kind" : "direct",
+        "label" : "still called directly",
+        "labelAnchor" : "middle",
+        "labelX" : 442.5,
+        "labelY" : 543,
+        "points" : [
+          255,
+          478,
+          317,
+          526,
+          568,
+          526,
+          640,
+          478
+        ],
+        "tag" : "",
+        "tagX" : 0,
+        "tagY" : 0,
+        "tone" : "amber"
+      }
+    ],
+    "height" : 686,
+    "nodes" : [
+      {
+        "badge" : "",
+        "badgeTone" : "",
+        "detail" : "forge",
+        "height" : 70,
+        "id" : "service",
+        "kind" : "service",
+        "port" : ":7733",
+        "state" : "on",
+        "title" : "Tokenmeter service",
+        "tone" : "blue",
+        "width" : 215,
+        "x" : 40,
+        "y" : 10
+      },
+      {
+        "badge" : "reporting",
+        "badgeTone" : "green",
+        "detail" : "last report 12 s ago",
+        "height" : 294,
+        "id" : "lane|claude-code",
+        "kind" : "agent",
+        "port" : "",
+        "state" : "on",
+        "title" : "Claude Code",
+        "tone" : "ink",
+        "width" : 215,
+        "x" : 40,
+        "y" : 112
+      },
+      {
+        "badge" : "live",
+        "badgeTone" : "green",
+        "detail" : "312 requests today",
+        "height" : 76,
+        "id" : "proxy|claude-code|0",
+        "kind" : "engineProxy",
+        "port" : "in :8081",
+        "state" : "on",
+        "title" : "Engine Proxy",
+        "tone" : "blue",
+        "width" : 215,
+        "x" : 335,
+        "y" : 112
+      },
+      {
+        "badge" : "",
+        "badgeTone" : "",
+        "detail" : "Qwen3-Coder-30B",
+        "height" : 76,
+        "id" : "server|claude-code|0",
+        "kind" : "server",
+        "port" : "in :8080",
+        "state" : "on",
+        "title" : "llama.cpp",
+        "tone" : "violet",
+        "width" : 230,
+        "x" : 640,
+        "y" : 112
+      },
+      {
+        "badge" : "",
+        "badgeTone" : "",
+        "detail" : "would listen on :9101",
+        "height" : 76,
+        "id" : "proxy|claude-code|1",
+        "kind" : "mcpProxy",
+        "port" : "",
+        "state" : "ghost",
+        "title" : "MCP Proxy",
+        "tone" : "amber",
+        "width" : 215,
+        "x" : 335,
+        "y" : 208
+      },
+      {
+        "badge" : "not proxied",
+        "badgeTone" : "amber",
+        "detail" : "MCP server · http:\/\/kiln:3000\/mcp",
+        "height" : 76,
+        "id" : "server|claude-code|1",
+        "kind" : "tool",
+        "port" : "in :3000",
+        "state" : "on",
+        "title" : "search",
+        "tone" : "teal",
+        "width" : 230,
+        "x" : 640,
+        "y" : 208
+      },
+      {
+        "badge" : "live",
+        "badgeTone" : "green",
+        "detail" : "48 calls timed",
+        "height" : 76,
+        "id" : "proxy|claude-code|2",
+        "kind" : "mcpProxy",
+        "port" : "in :9100",
+        "state" : "on",
+        "title" : "MCP Proxy",
+        "tone" : "teal",
+        "width" : 215,
+        "x" : 335,
+        "y" : 330
+      },
+      {
+        "badge" : "",
+        "badgeTone" : "",
+        "detail" : "MCP server · 127.0.0.1:3100",
+        "height" : 76,
+        "id" : "server|claude-code|2",
+        "kind" : "tool",
+        "port" : "in :3100",
+        "state" : "on",
+        "title" : "git",
+        "tone" : "teal",
+        "width" : 230,
+        "x" : 640,
+        "y" : 330
+      },
+      {
+        "badge" : "reporting",
+        "badgeTone" : "green",
+        "detail" : "last report 5 min ago",
+        "height" : 102,
+        "id" : "lane|oh-my-pi",
+        "kind" : "agent",
+        "port" : "",
+        "state" : "on",
+        "title" : "oh-my-pi",
+        "tone" : "ink",
+        "width" : 215,
+        "x" : 40,
+        "y" : 440
+      },
+      {
+        "badge" : "waiting",
+        "badgeTone" : "amber",
+        "detail" : "ready, not used yet",
+        "height" : 76,
+        "id" : "proxy|oh-my-pi|0",
+        "kind" : "engineProxy",
+        "port" : "in :8081",
+        "state" : "on",
+        "title" : "Engine Proxy",
+        "tone" : "blue",
+        "width" : 215,
+        "x" : 335,
+        "y" : 440
+      },
+      {
+        "badge" : "",
+        "badgeTone" : "",
+        "detail" : "Qwen3-Coder-30B",
+        "height" : 76,
+        "id" : "server|oh-my-pi|0",
+        "kind" : "server",
+        "port" : "in :8080",
+        "state" : "on",
+        "title" : "llama.cpp",
+        "tone" : "violet",
+        "width" : 230,
+        "x" : 640,
+        "y" : 440
+      },
+      {
+        "badge" : "no reporter",
+        "badgeTone" : "amber",
+        "detail" : "sessions and tools unseen",
+        "height" : 76,
+        "id" : "lane|codex",
+        "kind" : "agent",
+        "port" : "",
+        "state" : "on",
+        "title" : "Codex",
+        "tone" : "ink",
+        "width" : 215,
+        "x" : 40,
+        "y" : 576
+      }
+    ],
+    "width" : 900
+  },
+  "tour" : {
+    "steps" : [
+      {
+        "action" : "connect-agent",
+        "bubble" : "First, your agent gets a reporter. It's a small hook that writes down what happened: which model, how many tokens, which tools ran and for how long. Your prompts and replies never leave the agent.",
+        "button" : "Install the Reporter",
+        "done" : false,
+        "id" : "reporter",
+        "keep" : [
+          "model",
+          "token counts",
+          "tool names",
+          "start and end times",
+          "session id"
+        ],
+        "mood" : "content",
+        "name" : "Agent reporter",
+        "never" : [
+          "prompts",
+          "replies",
+          "tool arguments",
+          "tool output"
+        ],
+        "note" : "Already has one? This step ticks itself off.",
+        "number" : 1,
+        "ports" : [
+          {
+            "direction" : "",
+            "note" : "a file, no port",
+            "value" : "~\/.tokenmeter\/reports\/<agent>.jsonl",
+            "what" : "Agent → reporter"
+          },
+          {
+            "direction" : "out",
+            "note" : "to this machine",
+            "value" : ":7733",
+            "what" : "Agent in Docker or a VM"
+          },
+          {
+            "direction" : "in",
+            "note" : "mesh and viewers",
+            "value" : ":7733",
+            "what" : "Service"
+          }
+        ],
+        "sheet" : {
+          "edges" : [
+            {
+              "dim" : false,
+              "id" : "report",
+              "kind" : "trace",
+              "label" : "events file",
+              "labelAnchor" : "start",
+              "labelX" : 247,
+              "labelY" : 224,
+              "points" : [
+                235,
+                202,
+                345,
+                198
+              ],
+              "tag" : "",
+              "tagX" : 0,
+              "tagY" : 0,
+              "tone" : "blue"
+            },
+            {
+              "dim" : false,
+              "id" : "agent-server",
+              "kind" : "idle",
+              "label" : "",
+              "labelAnchor" : "middle",
+              "labelX" : 0,
+              "labelY" : 0,
+              "points" : [
+                235,
+                168,
+                660,
+                71
+              ],
+              "tag" : "",
+              "tagX" : 0,
+              "tagY" : 0,
+              "tone" : "grey"
+            }
+          ],
+          "height" : 380,
+          "nodes" : [
+            {
+              "badge" : "reporter in",
+              "badgeTone" : "green",
+              "detail" : "Claude Code, Codex, oh-my-pi…",
+              "height" : 92,
+              "id" : "agent",
+              "kind" : "agent",
+              "port" : "",
+              "state" : "new",
+              "title" : "Coding agent",
+              "tone" : "ink",
+              "width" : 215,
+              "x" : 20,
+              "y" : 150
+            },
+            {
+              "badge" : "",
+              "badgeTone" : "",
+              "detail" : "keeps the traces",
+              "height" : 82,
+              "id" : "service",
+              "kind" : "service",
+              "port" : ":7733",
+              "state" : "on",
+              "title" : "Tokenmeter service",
+              "tone" : "blue",
+              "width" : 220,
+              "x" : 345,
+              "y" : 157
+            },
+            {
+              "badge" : "",
+              "badgeTone" : "",
+              "detail" : "your model server",
+              "height" : 82,
+              "id" : "server",
+              "kind" : "server",
+              "port" : ":8080",
+              "state" : "dim",
+              "title" : "llama.cpp",
+              "tone" : "violet",
+              "width" : 220,
+              "x" : 660,
+              "y" : 30
+            },
+            {
+              "badge" : "",
+              "badgeTone" : "",
+              "detail" : "step 3",
+              "height" : 82,
+              "id" : "mcpProxy",
+              "kind" : "mcpProxy",
+              "port" : "",
+              "state" : "ghost",
+              "title" : "MCP Proxy",
+              "tone" : "teal",
+              "width" : 220,
+              "x" : 345,
+              "y" : 278
+            }
+          ],
+          "width" : 900
+        },
+        "why" : "The agent is the only one who knows a task's whole story: when it started, every model call and every tool in it. A hook inside the agent can tell that story without anyone reading the conversation. It writes events to a file, so there's no port to open on your machine."
+      },
+      {
+        "action" : "setup-fix:engine|localhost|8080",
+        "bubble" : "Now the line to your model server. Point the agent at the Engine Proxy, one port up. It hands every request straight through and reads only the receipt at the bottom: the model, the tokens, how long it took.",
+        "button" : "Make the Engine Proxy",
+        "done" : false,
+        "id" : "engine",
+        "keep" : [
+          "model",
+          "prompt and output tokens",
+          "first token time",
+          "tokens a second",
+          "who called"
+        ],
+        "mood" : "content",
+        "name" : "Engine Proxy",
+        "never" : [
+          "prompt text",
+          "reply text",
+          "API keys"
+        ],
+        "note" : "It takes the next free port after your server's.",
+        "number" : 2,
+        "ports" : [
+          {
+            "direction" : "out",
+            "note" : "",
+            "value" : "127.0.0.1:8081",
+            "what" : "Agent"
+          },
+          {
+            "direction" : "in",
+            "note" : "then out to :8080",
+            "value" : ":8081",
+            "what" : "Engine Proxy"
+          },
+          {
+            "direction" : "in",
+            "note" : "keeps its own port",
+            "value" : ":8080",
+            "what" : "Server"
+          },
+          {
+            "direction" : "",
+            "note" : "closed until you open it, private addresses only",
+            "value" : "",
+            "what" : "Docker and VMs"
+          }
+        ],
+        "sheet" : {
+          "edges" : [
+            {
+              "dim" : true,
+              "id" : "report",
+              "kind" : "trace",
+              "label" : "events file",
+              "labelAnchor" : "start",
+              "labelX" : 247,
+              "labelY" : 224,
+              "points" : [
+                235,
+                202,
+                345,
+                198
+              ],
+              "tag" : "",
+              "tagX" : 0,
+              "tagY" : 0,
+              "tone" : "blue"
+            },
+            {
+              "dim" : false,
+              "id" : "agent-proxy",
+              "kind" : "pipe",
+              "label" : "",
+              "labelAnchor" : "middle",
+              "labelX" : 0,
+              "labelY" : 0,
+              "points" : [
+                235,
+                168,
+                345,
+                80
+              ],
+              "tag" : "→ 127.0.0.1:8081",
+              "tagX" : 290,
+              "tagY" : 110,
+              "tone" : "violet"
+            },
+            {
+              "dim" : false,
+              "id" : "proxy-server",
+              "kind" : "pipe",
+              "label" : "",
+              "labelAnchor" : "middle",
+              "labelX" : 0,
+              "labelY" : 0,
+              "points" : [
+                565,
+                71,
+                660,
+                71
+              ],
+              "tag" : "→ :8080",
+              "tagX" : 612.5,
+              "tagY" : 93,
+              "tone" : "violet"
+            },
+            {
+              "dim" : false,
+              "id" : "proxy-trace",
+              "kind" : "trace",
+              "label" : "model · tokens · timings",
+              "labelAnchor" : "start",
+              "labelX" : 463,
+              "labelY" : 138.5,
+              "points" : [
+                455,
+                112,
+                455,
+                157
+              ],
+              "tag" : "",
+              "tagX" : 0,
+              "tagY" : 0,
+              "tone" : "blue"
+            },
+            {
+              "dim" : false,
+              "id" : "keeps",
+              "kind" : "note",
+              "label" : "your server keeps its own port",
+              "labelAnchor" : "middle",
+              "labelX" : 770,
+              "labelY" : 134,
+              "points" : [
+
+              ],
+              "tag" : "",
+              "tagX" : 0,
+              "tagY" : 0,
+              "tone" : "grey"
+            }
+          ],
+          "height" : 380,
+          "nodes" : [
+            {
+              "badge" : "reporter in",
+              "badgeTone" : "green",
+              "detail" : "Claude Code, Codex, oh-my-pi…",
+              "height" : 92,
+              "id" : "agent",
+              "kind" : "agent",
+              "port" : "",
+              "state" : "on",
+              "title" : "Coding agent",
+              "tone" : "ink",
+              "width" : 215,
+              "x" : 20,
+              "y" : 150
+            },
+            {
+              "badge" : "",
+              "badgeTone" : "",
+              "detail" : "keeps the traces",
+              "height" : 82,
+              "id" : "service",
+              "kind" : "service",
+              "port" : ":7733",
+              "state" : "on",
+              "title" : "Tokenmeter service",
+              "tone" : "blue",
+              "width" : 220,
+              "x" : 345,
+              "y" : 157
+            },
+            {
+              "badge" : "",
+              "badgeTone" : "",
+              "detail" : "times every request",
+              "height" : 82,
+              "id" : "engineProxy",
+              "kind" : "engineProxy",
+              "port" : "in :8081",
+              "state" : "new",
+              "title" : "Engine Proxy",
+              "tone" : "blue",
+              "width" : 220,
+              "x" : 345,
+              "y" : 30
+            },
+            {
+              "badge" : "",
+              "badgeTone" : "",
+              "detail" : "your model server",
+              "height" : 82,
+              "id" : "server",
+              "kind" : "server",
+              "port" : "in :8080",
+              "state" : "new",
+              "title" : "llama.cpp",
+              "tone" : "violet",
+              "width" : 220,
+              "x" : 660,
+              "y" : 30
+            },
+            {
+              "badge" : "",
+              "badgeTone" : "",
+              "detail" : "step 3",
+              "height" : 82,
+              "id" : "mcpProxy",
+              "kind" : "mcpProxy",
+              "port" : "",
+              "state" : "ghost",
+              "title" : "MCP Proxy",
+              "tone" : "teal",
+              "width" : 220,
+              "x" : 345,
+              "y" : 278
+            }
+          ],
+          "width" : 900
+        },
+        "why" : "The server's own figures can't say who asked or how long the agent really waited. In the middle of the line, Tokenmeter times each request as the agent sees it (first token, tokens a second) and names the caller. The bytes go through untouched, and only the usage numbers are read off the reply."
+      },
+      {
+        "action" : "setup-fix:mcp|~\/.claude.json|search",
+        "bubble" : "One step further: your agent's tools. An MCP server gets its own MCP Proxy, the same way. I note which tool ran and how long it took, so I can tell you when the wait was the tool and not the model.",
+        "button" : "Route search Through the MCP Proxy",
+        "done" : false,
+        "id" : "mcp",
+        "keep" : [
+          "tool name",
+          "wait time",
+          "bytes each way",
+          "failed or not",
+          "client name"
+        ],
+        "mood" : "busy",
+        "name" : "MCP Proxy",
+        "never" : [
+          "tool arguments",
+          "tool results",
+          "headers",
+          "auth tokens"
+        ],
+        "note" : "Your agent's settings are changed for you, with Undo on the Agents page.",
+        "number" : 3,
+        "ports" : [
+          {
+            "direction" : "out",
+            "note" : "",
+            "value" : "127.0.0.1:9100",
+            "what" : "Agent"
+          },
+          {
+            "direction" : "in",
+            "note" : "then out to the server's address",
+            "value" : ":9100–9199",
+            "what" : "MCP Proxy"
+          },
+          {
+            "direction" : "in",
+            "note" : "its own port",
+            "value" : ":3000",
+            "what" : "MCP server"
+          },
+          {
+            "direction" : "",
+            "note" : "no port",
+            "value" : "tokenmeter mcp-wrap",
+            "what" : "Local stdio tools"
+          }
+        ],
+        "sheet" : {
+          "edges" : [
+            {
+              "dim" : true,
+              "id" : "report",
+              "kind" : "trace",
+              "label" : "events file",
+              "labelAnchor" : "start",
+              "labelX" : 247,
+              "labelY" : 224,
+              "points" : [
+                235,
+                202,
+                345,
+                198
+              ],
+              "tag" : "",
+              "tagX" : 0,
+              "tagY" : 0,
+              "tone" : "blue"
+            },
+            {
+              "dim" : true,
+              "id" : "agent-proxy",
+              "kind" : "pipe",
+              "label" : "",
+              "labelAnchor" : "middle",
+              "labelX" : 0,
+              "labelY" : 0,
+              "points" : [
+                235,
+                168,
+                345,
+                80
+              ],
+              "tag" : "→ 127.0.0.1:8081",
+              "tagX" : 290,
+              "tagY" : 110,
+              "tone" : "violet"
+            },
+            {
+              "dim" : true,
+              "id" : "proxy-server",
+              "kind" : "pipe",
+              "label" : "",
+              "labelAnchor" : "middle",
+              "labelX" : 0,
+              "labelY" : 0,
+              "points" : [
+                565,
+                71,
+                660,
+                71
+              ],
+              "tag" : "→ :8080",
+              "tagX" : 612.5,
+              "tagY" : 93,
+              "tone" : "violet"
+            },
+            {
+              "dim" : true,
+              "id" : "proxy-trace",
+              "kind" : "trace",
+              "label" : "model · tokens · timings",
+              "labelAnchor" : "start",
+              "labelX" : 463,
+              "labelY" : 138.5,
+              "points" : [
+                455,
+                112,
+                455,
+                157
+              ],
+              "tag" : "",
+              "tagX" : 0,
+              "tagY" : 0,
+              "tone" : "blue"
+            },
+            {
+              "dim" : false,
+              "id" : "agent-mcp",
+              "kind" : "pipe",
+              "label" : "",
+              "labelAnchor" : "middle",
+              "labelX" : 0,
+              "labelY" : 0,
+              "points" : [
+                235,
+                226,
+                345,
+                310
+              ],
+              "tag" : "→ 127.0.0.1:9100",
+              "tagX" : 290,
+              "tagY" : 290,
+              "tone" : "violet"
+            },
+            {
+              "dim" : false,
+              "id" : "mcp-tool",
+              "kind" : "pipe",
+              "label" : "",
+              "labelAnchor" : "middle",
+              "labelX" : 0,
+              "labelY" : 0,
+              "points" : [
+                565,
+                319,
+                660,
+                319
+              ],
+              "tag" : "→ :3000",
+              "tagX" : 612.5,
+              "tagY" : 341,
+              "tone" : "violet"
+            },
+            {
+              "dim" : false,
+              "id" : "mcp-trace",
+              "kind" : "trace",
+              "label" : "tool · time · bytes",
+              "labelAnchor" : "start",
+              "labelX" : 463,
+              "labelY" : 262.5,
+              "points" : [
+                455,
+                278,
+                455,
+                239
+              ],
+              "tag" : "",
+              "tagX" : 0,
+              "tagY" : 0,
+              "tone" : "blue"
+            }
+          ],
+          "height" : 380,
+          "nodes" : [
+            {
+              "badge" : "reporter in",
+              "badgeTone" : "green",
+              "detail" : "Claude Code, Codex, oh-my-pi…",
+              "height" : 92,
+              "id" : "agent",
+              "kind" : "agent",
+              "port" : "",
+              "state" : "on",
+              "title" : "Coding agent",
+              "tone" : "ink",
+              "width" : 215,
+              "x" : 20,
+              "y" : 150
+            },
+            {
+              "badge" : "",
+              "badgeTone" : "",
+              "detail" : "keeps the traces",
+              "height" : 82,
+              "id" : "service",
+              "kind" : "service",
+              "port" : ":7733",
+              "state" : "on",
+              "title" : "Tokenmeter service",
+              "tone" : "blue",
+              "width" : 220,
+              "x" : 345,
+              "y" : 157
+            },
+            {
+              "badge" : "",
+              "badgeTone" : "",
+              "detail" : "times every request",
+              "height" : 82,
+              "id" : "engineProxy",
+              "kind" : "engineProxy",
+              "port" : "in :8081",
+              "state" : "on",
+              "title" : "Engine Proxy",
+              "tone" : "blue",
+              "width" : 220,
+              "x" : 345,
+              "y" : 30
+            },
+            {
+              "badge" : "",
+              "badgeTone" : "",
+              "detail" : "your model server",
+              "height" : 82,
+              "id" : "server",
+              "kind" : "server",
+              "port" : "in :8080",
+              "state" : "on",
+              "title" : "llama.cpp",
+              "tone" : "violet",
+              "width" : 220,
+              "x" : 660,
+              "y" : 30
+            },
+            {
+              "badge" : "",
+              "badgeTone" : "",
+              "detail" : "times every tool call",
+              "height" : 82,
+              "id" : "mcpProxy",
+              "kind" : "mcpProxy",
+              "port" : "in :9100",
+              "state" : "new",
+              "title" : "MCP Proxy",
+              "tone" : "teal",
+              "width" : 220,
+              "x" : 345,
+              "y" : 278
+            },
+            {
+              "badge" : "",
+              "badgeTone" : "",
+              "detail" : "search",
+              "height" : 82,
+              "id" : "tool",
+              "kind" : "tool",
+              "port" : "in :3000",
+              "state" : "new",
+              "title" : "MCP server",
+              "tone" : "teal",
+              "width" : 220,
+              "x" : 660,
+              "y" : 278
+            }
+          ],
+          "width" : 900
+        },
+        "why" : "A slow task is often a slow tool, not a slow model. With the MCP Proxy between the agent and the tool server, Tokenmeter sees each call's name, wait and size, even from agents with no reporter, and the Doctor can say “waiting on the search server”. Arguments and results pass through and are never kept."
+      }
+    ]
+  }
+}
