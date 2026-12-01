@@ -5,6 +5,7 @@
 # Starts a service of its own, with its own settings, on a port of its own.
 #
 #   Linux/tests/idle-budget.sh [path to the tokenmeter binary] [seconds to watch, 60 by default]
+#   IDLE_TRACE=1 …   over the budget, also traces a second service (strace) and says which code wakes it
 set -eu
 
 tokenmeter=$(realpath "${1:-.build/release/tokenmeter}")
@@ -50,6 +51,17 @@ join "$home/threads0" "$home/threads1" | awk -v s="$seconds" '{ v = ($6 - $3) / 
 if [ "$wakes" -gt 60 ]; then
     echo "  The programs using the processor:"
     ps -eo pid,etimes,pcpu,args --sort=-pcpu | head -12 | cut -c1-160 | sed 's/^/    /'
+    # Where the busy threads spend their wake-ups: a second service, under strace from its start (strace may only
+    # watch what it starts), the system calls of its last 15 s by thread, and the code that makes the most.
+    if [ -n "${IDLE_TRACE:-}" ] && { command -v strace >/dev/null || apt-get install -y -qq strace >/dev/null 2>&1; }; then
+        mkdir -p "$home/traced"
+        HOME=$home/traced XDG_DATA_HOME=$home/traced/share XDG_CONFIG_HOME=$home/traced/config \
+            strace -f -tt -k -o "$home/trace" "$tokenmeter" serve --port $((port + 1)) >"$home/traced/log" 2>&1 &
+        tracer=$!
+        sleep 45
+        kill $tracer 2>/dev/null; pkill -f "serve --port $((port + 1))" 2>/dev/null; sleep 1
+        python3 Linux/tests/trace-summary.py "$home/trace" 15 | sed 's/^/  /'
+    fi
 fi
 
 [ "$cpu" -le 100 ] || fail "the idle service uses more than 1% of a core"
