@@ -7,7 +7,7 @@
         "Icon": "tokenmeter",
         "Category": "System Information",
         "License": "Apache-2.0",
-        "Version": "0.9.21",
+        "Version": "0.9.24",
         "Website": "https://github.com/tokenmeter1/Tokenmeter"
     },
     "X-Plasma-API-Minimum-Version": "6.0",

@@ -269,7 +269,7 @@ Made for KDE Plasma 6; [other desktops](docs/wiki/Install-Linux.md#other-desktop
 
 **NVIDIA DGX Spark** and other machines without a desktop: unpack the service package and run `./install.sh` (on Linux, `install.sh --service-only` from an app tarball does the same). Your Mac or PC then shows it as another machine of its mesh. [More →](docs/wiki/DGX-Spark.md)
 
-**Windows** (10 and 11): the service alone, built with Swift for Windows by `Windows\build.ps1` and installed by `Windows\install.ps1` (or by the `Tokenmeter-<version>-windows-x64.msi` installer that `Windows\build.ps1 -Msi` makes, which releases carry from 0.9.17), and watched from your Mac or Linux desktop as another machine of its mesh. It has been compiled on very few machines. [More →](docs/wiki/Windows.md)
+**Windows** (10 and 11): the service alone, built with Swift for Windows by `Windows\build.ps1` and installed by `Windows\install.ps1` (or by the `Tokenmeter-<version>-windows-x64.msi` installer that `Windows\build.ps1 -Msi` makes, which releases carry from 0.9.17), and watched from your Mac or Linux desktop as another machine of its mesh. It has been compiled on very few machines. An icon beside the clock shows that it is running. [More →](docs/wiki/Windows.md)
 
 **Phones.** Every machine serves a read-only web dashboard at `/view/`; see [Phones, tablets and the web](#phones-tablets-and-the-web). The Android app is `Tokenmeter-<version>-android.apk` on the release page: copy it to the phone and open it ([Android/](Android/README.md)).
 
