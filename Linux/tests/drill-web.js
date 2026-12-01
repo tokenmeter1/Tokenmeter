@@ -51,7 +51,9 @@ async function spots(page) {
 
 (async () => {
     const browser = await chromium.launch();
-    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    // bypassCSP: the dashboard's policy (no 'unsafe-eval') would refuse waitForFunction's checks, which Playwright
+    // runs as text in the page. The page itself still gets the policy the service sends.
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, bypassCSP: true });
     page.on("pageerror", (error) => fail(`the page threw: ${error.message}`));
 
     // Pair the browser as a viewer with a code shown on this machine.

@@ -46,6 +46,7 @@ Where the buttons are:
 | Machine | each machine card on Monitor | each card under Machines on Monitor | each machine on Monitor, and a machine's own page |
 | Inference server | each server card on Monitor while it is online, this computer's and a connected machine's, and on a shared engine's page | each server card on Monitor, a connected machine's while it is online, and on a shared engine's page | each online server on Monitor, this machine's and a connected machine's |
 | Usage | **Share** beside the ranges on Usage, for the range and machines picked there (since 0.8.62) | **Share** beside the machine picker on Usage | **Share** on Usage |
+| Week in Review | **Week in Review** beside the ranges on Usage: the last seven days whatever range the page shows, with tokens, the busiest model, tokens per watt-hour, Gizmo's level and a bar for each day | **Week in Review** beside the machine picker on Usage | **Week in Review** on Usage |
 | The cloud | beside **On a Cloud API** on Usage (since 0.8.62) | beside **On a Cloud API** on Usage | the cloud heading on Usage |
 | Gizmo | beside Gizmo's name on its page (since 0.8.62) | beside **GIZMO** on its page | **Share Gizmo** on Usage |
 | Topology | the Machine Room's **Share** while the Topology lens shows (since 0.8.68) | the same | not yet |

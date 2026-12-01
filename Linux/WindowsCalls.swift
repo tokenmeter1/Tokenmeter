@@ -25,7 +25,7 @@ enum WindowsCalls {
     static func memory() -> Memory? {
         var status = MEMORYSTATUSEX()
         status.dwLength = DWORD(MemoryLayout<MEMORYSTATUSEX>.size)
-        guard GlobalMemoryStatusEx(&status).boolValue else { return nil }
+        guard GlobalMemoryStatusEx(&status) else { return nil }
         let gib = 1_073_741_824.0
         // The page file figures count physical memory too: what is beyond it is the page file's own.
         let pageTotal = max(0, Double(status.ullTotalPageFile) - Double(status.ullTotalPhys))
@@ -43,7 +43,7 @@ enum WindowsCalls {
         var idle = FILETIME()
         var kernel = FILETIME()
         var user = FILETIME()
-        guard GetSystemTimes(&idle, &kernel, &user).boolValue else { return nil }
+        guard GetSystemTimes(&idle, &kernel, &user) else { return nil }
         // Kernel time includes the idle time.
         let idleSeconds = seconds(idle)
         return ProcessorTime(idle: idleSeconds, busy: max(0, seconds(kernel) - idleSeconds) + seconds(user))
@@ -55,7 +55,7 @@ enum WindowsCalls {
         var exited = FILETIME()
         var kernel = FILETIME()
         var user = FILETIME()
-        guard GetProcessTimes(GetCurrentProcess(), &created, &exited, &kernel, &user).boolValue else { return 0 }
+        guard GetProcessTimes(GetCurrentProcess(), &created, &exited, &kernel, &user) else { return 0 }
         return seconds(kernel) + seconds(user)
     }
 
@@ -63,7 +63,7 @@ enum WindowsCalls {
     static func diskSpace(_ path: String) -> (free: Double, total: Double)? {
         var free = ULARGE_INTEGER()
         var total = ULARGE_INTEGER()
-        let found = path.withCString(encodedAs: UTF16.self) { GetDiskFreeSpaceExW($0, &free, &total, nil).boolValue }
+        let found = path.withCString(encodedAs: UTF16.self) { GetDiskFreeSpaceExW($0, &free, &total, nil) }
         guard found else { return nil }
         return (Double(free.QuadPart), Double(total.QuadPart))
     }

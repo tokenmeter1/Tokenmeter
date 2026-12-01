@@ -196,7 +196,7 @@ Alerts can reach the phone too: set a [ntfy](https://ntfy.sh) topic under **Sett
 
 ### Share a snapshot
 
-**Share** on a machine card, a server card, the Machine Room (and its Topology and Performance lenses), the speed, Usage, the cloud costs, Gizmo, the Doctor's **Why Is It Slow?**, the Machine Cup, a stretch on battery or a Tuning Lab **Standard Run v1** makes a picture to post: a frozen card with every machine name, address, port, folder and agent name taken out, checked for them before it can be saved. Untick any field you'd rather not share, pick wide, square or tall (the Machine Room and Gizmo also as a six-second GIF or video), then save it (as a picture, or as a page for your own website with the figures written out), copy it, or hand it to the phone's share sheet. Drop a friend's card on the Tuning Lab to set it beside yours. Tokenmeter never posts anything. Mac app, Linux app and web dashboard (the Android app too). [More →](docs/wiki/Sharing.md)
+**Share** on a machine card, a server card, the Machine Room (and its Topology and Performance lenses), the speed, Usage, the week in review, the cloud costs, Gizmo, the Doctor's **Why Is It Slow?**, the Machine Cup, a stretch on battery or a Tuning Lab **Standard Run v1** makes a picture to post: a frozen card with every machine name, address, port, folder and agent name taken out, checked for them before it can be saved. Untick any field you'd rather not share, pick wide, square or tall (the Machine Room and Gizmo also as a six-second GIF or video), then save it (as a picture, or as a page for your own website with the figures written out), copy it, or hand it to the phone's share sheet. Drop a friend's card on the Tuning Lab to set it beside yours. Tokenmeter never posts anything. Mac app, Linux app and web dashboard (the Android app too). [More →](docs/wiki/Sharing.md)
 
 ![The Share sheet with a Machine Room card](docs/images/share-sheet.png)
 
@@ -269,7 +269,7 @@ Made for KDE Plasma 6; [other desktops](docs/wiki/Install-Linux.md#other-desktop
 
 **NVIDIA DGX Spark** and other machines without a desktop: unpack the service package and run `./install.sh` (on Linux, `install.sh --service-only` from an app tarball does the same). Your Mac or PC then shows it as another machine of its mesh. [More →](docs/wiki/DGX-Spark.md)
 
-**Windows** (10 and 11): the service alone, built with Swift for Windows by `Windows\build.ps1` and installed by `Windows\install.ps1`, and watched from your Mac or Linux desktop as another machine of its mesh. There is no Windows download yet, and it has been compiled on very few machines. [More →](docs/wiki/Windows.md)
+**Windows** (10 and 11): the service alone, built with Swift for Windows by `Windows\build.ps1` and installed by `Windows\install.ps1` (or by the `Tokenmeter-<version>-windows-x64.msi` installer that `Windows\build.ps1 -Msi` makes, which releases carry from 0.9.17), and watched from your Mac or Linux desktop as another machine of its mesh. It has been compiled on very few machines. [More →](docs/wiki/Windows.md)
 
 **Phones.** Every machine serves a read-only web dashboard at `/view/`; see [Phones, tablets and the web](#phones-tablets-and-the-web). The Android app is `Tokenmeter-<version>-android.apk` on the release page: copy it to the phone and open it ([Android/](Android/README.md)).
 

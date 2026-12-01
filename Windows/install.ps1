@@ -5,16 +5,31 @@
 #   powershell -ExecutionPolicy Bypass -File Windows\install.ps1 -LocalOnly    other machines can't read it
 #   powershell -ExecutionPolicy Bypass -File Windows\install.ps1 -Uninstall    remove it, keeping the usage history
 #
-# The service is taken from a tokenmeter.exe next to this script, else from .build\release (Windows\build.ps1
-# builds it there). It goes to %LOCALAPPDATA%\Tokenmeter and answers on port 7733.
-param([switch]$LocalOnly, [switch]$Uninstall)
+# The service is taken from a tokenmeter.exe next to this script, else from what Windows\build.ps1 built (.build\release,
+# or with Swift 6.4 under .build\out\Products). It goes to %LOCALAPPDATA%\Tokenmeter and answers on port 7733.
+#
+# The MSI (Windows\package.ps1) installs this script beside the service and runs it with -Msi: the files are
+# already in place, so it only sets up the start at login and starts the service (with -Uninstall, it only stops
+# the service and removes the start at login, leaving the files to the installer).
+param([switch]$LocalOnly, [switch]$Uninstall, [switch]$Msi)
 $ErrorActionPreference = "Stop"
 
 $project = Split-Path -Parent $PSScriptRoot
 $folder = Join-Path $env:LOCALAPPDATA "Tokenmeter"
+# Run by the MSI, this script is in the folder the MSI installed to.
+if ($Msi) { $folder = $PSScriptRoot }
 $program = Join-Path $folder "tokenmeter.exe"
 $task = "Tokenmeter"
 $shortcut = Join-Path ([Environment]::GetFolderPath("Startup")) "Tokenmeter.lnk"
+
+# Where the build left tokenmeter.exe: .build\release, or, with Swift 6.4's build system where Windows doesn't let
+# it make that link (no Developer Mode), the release products folder under .build\out. The newest one wins.
+function Find-Built([string]$project) {
+    $build = Join-Path $project ".build"
+    @((Join-Path $build "release\tokenmeter.exe")) + @(Get-ChildItem (Join-Path $build "out\Products") -Directory -Filter "Release*" -ErrorAction SilentlyContinue |
+        ForEach-Object { Get-ChildItem $_.FullName -Recurse -Filter tokenmeter.exe -ErrorAction SilentlyContinue } | ForEach-Object { $_.FullName }) |
+        Where-Object { Test-Path $_ } | Sort-Object { (Get-Item $_).LastWriteTime } -Descending | Select-Object -First 1
+}
 
 function Stop-Service-Process {
     Get-Process -Name tokenmeter -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $program } | Stop-Process -Force
@@ -25,23 +40,32 @@ if ($Uninstall) {
     Stop-Service-Process
     & schtasks.exe /Delete /TN $task /F 2>$null | Out-Null
     Remove-Item $shortcut -ErrorAction SilentlyContinue
+    if ($Msi) { exit 0 }
     Remove-Item $program -ErrorAction SilentlyContinue
     Write-Host "Tokenmeter's service is removed. Its usage history is kept."
     exit 0
 }
 
-$source = @((Join-Path $PSScriptRoot "tokenmeter.exe"), (Join-Path $project ".build\release\tokenmeter.exe")) |
-    Where-Object { Test-Path $_ } | Select-Object -First 1
-if (-not $source) {
-    Write-Host "There is no tokenmeter.exe to install. Build it first: powershell -ExecutionPolicy Bypass -File Windows\build.ps1"
-    exit 1
-}
+if ($Msi) {
+    if (-not (Test-Path $program)) {
+        Write-Host "The installer didn't leave $program."
+        exit 1
+    }
+    Stop-Service-Process
+} else {
+    $source = Join-Path $PSScriptRoot "tokenmeter.exe"
+    if (-not (Test-Path $source)) { $source = Find-Built $project }
+    if (-not $source) {
+        Write-Host "There is no tokenmeter.exe to install. Build it first: powershell -ExecutionPolicy Bypass -File Windows\build.ps1"
+        exit 1
+    }
 
-New-Item -ItemType Directory -Force -Path $folder | Out-Null
-Stop-Service-Process
-Copy-Item $source $program -Force
-# The libraries a build leaves beside the program (Swift's own are found through PATH on a machine with Swift).
-Get-ChildItem (Split-Path -Parent $source) -Filter *.dll -ErrorAction SilentlyContinue | Copy-Item -Destination $folder -Force
+    New-Item -ItemType Directory -Force -Path $folder | Out-Null
+    Stop-Service-Process
+    Copy-Item $source $program -Force
+    # The libraries a build leaves beside the program (Swift's own are found through PATH on a machine with Swift).
+    Get-ChildItem (Split-Path -Parent $source) -Filter *.dll -ErrorAction SilentlyContinue | Copy-Item -Destination $folder -Force
+}
 
 $arguments = if ($LocalOnly) { "serve" } else { "serve --network" }
 
@@ -69,8 +93,17 @@ try {
 
 if ($made) {
     Start-ScheduledTask -TaskName $task
+} elseif ($Msi) {
+    # Started through WMI, so it holds none of the installer's handles (the installer waits for those to close).
+    Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = "`"$program`" $arguments"; CurrentDirectory = $folder } | Out-Null
 } else {
     Start-Process -FilePath $program -ArgumentList $arguments -WorkingDirectory $folder -WindowStyle Minimized
+}
+
+# The installer has its own window to finish; it doesn't wait for the service to answer.
+if ($Msi) {
+    Write-Host "Tokenmeter's service is started$(if ($made) { ' by the scheduled task' } else { ' and has a Startup shortcut' })."
+    exit 0
 }
 
 # Wait for it to answer.

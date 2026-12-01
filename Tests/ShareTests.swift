@@ -172,6 +172,43 @@ extension Tests {
         equal(gizmoCard.lines, ["“Busy day!”"], "what Gizmo says")
         equal(ShareCards.gizmoFigure(gizmoAnswer)["mood"] as? String, "busy", "figure for the picture")
 
+        // The week in review: the last seven days only, the busiest model, tokens per watt-hour and Gizmo's level.
+        var weekDays: [String: [String: Any]] = [:]
+        for back in 0..<10 {
+            let key = ShareCards.dayKey(Calendar.current.date(byAdding: .day, value: -back, to: now)!)
+            weekDays[key] = ["prompt": 100_000, "output": back == 2 ? 350_000 : 50_000, "requests": 4,
+                             "models": ["Qwen3-Coder-30B": back == 2 ? 400_000 : 100_000, "gemma-3-4b": 50_000]]
+        }
+        weekDays[ShareCards.dayKey(Calendar.current.date(byAdding: .day, value: -4, to: now)!)] = nil
+        var levelled = gizmoAnswer
+        levelled["levelDetail"] = "Level 5 · 48M of 60M · the Hi-Vis Vest"
+        levelled["levelTitle"] = "Next level: Rack Whisperer"
+        let review = ShareCards.week(usage: ["days": weekDays], performance: ["tokensPerWattHour": 1234.4], gizmo: levelled,
+                                     report: status, options: plain, now: now, names: privateNames)
+        equal(review.tiles.map(\.id), ["tokens", "perWattHour", "gizmoLevel"], "the figures of the week")
+        equal(review.tiles[0].value, "1.2M", "six days of use within the seven, none older")
+        equal(review.lines, ["Busiest model: Qwen3-Coder-30B, 900K tokens (75% of the week)"], "busiest model by tokens")
+        equal(review.tiles[1].value, "1,234", "tokens per watt-hour")
+        equal(review.tiles[2].value, "Level 5", "Gizmo's level")
+        equal(review.tiles[2].detail, "Token Wrangler", "and its name")
+        equal(review.series?.points.count, 7, "a bar for each of the seven days")
+        equal(review.series?.points[2], 0, "a day without use keeps an empty bar")
+        equal(review.series?.highlight, 4, "the busiest day drawn brighter")
+        equal(review.span, "The last 7 days", "says what it covers")
+        expect(review.leaks.isEmpty, "week card clean: \(review.leaks)")
+        let bare = ShareCards.week(usage: [:], performance: [:], gizmo: ["levelTitle": "Top level: Datacenter Sage"], report: nil,
+                                   options: ShareOptions(off: ["modelNames"]), now: now, names: [])
+        equal(bare.tiles.map(\.id), ["tokens", "gizmoLevel"], "what isn't known is left off")
+        equal(bare.tiles[1].value, "Top level", "top level")
+        equal(bare.tiles[1].detail, "Datacenter Sage", "named")
+        expect(bare.series == nil, "no chart without use")
+        let aliased = ShareCards.week(usage: ["days": weekDays], performance: [:], gizmo: [:], report: status,
+                                     options: ShareOptions(off: ["modelNames"]), now: now, names: [])
+        expect(aliased.lines.first?.hasPrefix("Busiest model: a 30B model,") == true, "model by size when names are off: \(aliased.lines)")
+        let without = ShareCards.week(usage: ["days": weekDays], performance: [:], gizmo: [:], report: status,
+                                      options: ShareOptions(off: ["busiestModel"]), now: now, names: [])
+        expect(without.lines.isEmpty, "unticked, the busiest model leaves")
+
         // The topology: known clients keep their name, the user's own become "Client 1", machines are numbered,
         // ports and ids gone, request counts off by default.
         func node(_ id: String, _ kind: String, _ title: String, _ detail: String) -> [String: Any] {

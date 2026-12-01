@@ -1,6 +1,125 @@
 {
   "arranged" : false,
   "campus" : {
+    "agents" : [
+      {
+        "agent" : "claude-code",
+        "lastSeen" : "2025-11-17T20:22:15Z",
+        "machine" : "",
+        "place" : "",
+        "plot" : "here",
+        "sessions" : [
+          {
+            "doing" : "Qwen3-Coder-30B",
+            "id" : "a1",
+            "project" : "tokenmeter",
+            "seconds" : 8,
+            "state" : "model",
+            "subagent" : false,
+            "target" : "here|127.0.0.1:8080|llama.cpp"
+          },
+          {
+            "doing" : "Bash",
+            "id" : "a2",
+            "project" : "tokenmeter",
+            "seconds" : 41,
+            "state" : "late",
+            "subagent" : false,
+            "target" : ""
+          },
+          {
+            "doing" : "search.find",
+            "id" : "a3",
+            "project" : "tokenmeter",
+            "seconds" : 2,
+            "state" : "tool",
+            "subagent" : true,
+            "target" : "tools|studio.local"
+          }
+        ]
+      },
+      {
+        "agent" : "oh-my-pi",
+        "lastSeen" : "2025-11-17T20:22:15Z",
+        "machine" : "",
+        "place" : "",
+        "plot" : "here",
+        "sessions" : [
+          {
+            "doing" : "DeepSeek-R2-70B",
+            "id" : "o1",
+            "project" : "tokenmeter",
+            "seconds" : 22,
+            "state" : "model",
+            "subagent" : false,
+            "target" : "studio.local|studio.local:8000|Kapitsa"
+          }
+        ]
+      },
+      {
+        "agent" : "opencode",
+        "lastSeen" : "2025-11-17T20:22:15Z",
+        "machine" : "",
+        "place" : "",
+        "plot" : "here",
+        "sessions" : [
+          {
+            "doing" : "",
+            "id" : "p1",
+            "project" : "website",
+            "seconds" : 180,
+            "state" : "you",
+            "subagent" : false,
+            "target" : ""
+          }
+        ]
+      },
+      {
+        "agent" : "codex",
+        "lastSeen" : "2025-11-17T20:22:15Z",
+        "machine" : "dev-box",
+        "place" : "docker",
+        "plot" : "here",
+        "sessions" : [
+          {
+            "doing" : "Gemma-3-12B",
+            "id" : "c1",
+            "project" : "tokenmeter",
+            "seconds" : 4,
+            "state" : "model",
+            "subagent" : false,
+            "target" : "here|127.0.0.1:8000|vLLM"
+          }
+        ]
+      },
+      {
+        "agent" : "claude-code",
+        "lastSeen" : "2025-11-17T20:22:15Z",
+        "machine" : "ubuntu-vm",
+        "place" : "vm",
+        "plot" : "studio.local",
+        "sessions" : [
+          {
+            "doing" : "files.read",
+            "id" : "v1",
+            "project" : "tokenmeter",
+            "seconds" : 1,
+            "state" : "tool",
+            "subagent" : false,
+            "target" : "tools|here"
+          },
+          {
+            "doing" : "Edit",
+            "id" : "v2",
+            "project" : "tokenmeter",
+            "seconds" : 3,
+            "state" : "inside",
+            "subagent" : false,
+            "target" : ""
+          }
+        ]
+      }
+    ],
     "at" : "2025-11-17T20:22:15Z",
     "events" : [
       {
@@ -7420,6 +7539,83 @@
   },
   "recordedFrom" : "2025-11-17T20:12:15Z",
   "scene" : {
+    "beams" : [
+      {
+        "from" : {
+          "x" : 12.650000000000002,
+          "y" : 23.650000000000002
+        },
+        "fromZ" : 1.22,
+        "house" : "agent|here|claude-code|",
+        "target" : "here|127.0.0.1:8080|llama.cpp",
+        "to" : {
+          "x" : 10.1,
+          "y" : 15.95
+        },
+        "tone" : "violet",
+        "toZ" : 0.55
+      },
+      {
+        "from" : {
+          "x" : 13.740000000000002,
+          "y" : 23.37
+        },
+        "fromZ" : 0.42,
+        "house" : "agent|here|claude-code|",
+        "target" : "tools|studio.local",
+        "to" : {
+          "x" : 20.55,
+          "y" : 5.6
+        },
+        "tone" : "teal",
+        "toZ" : 1.1
+      },
+      {
+        "from" : {
+          "x" : 12.650000000000002,
+          "y" : 25.950000000000003
+        },
+        "fromZ" : 1.22,
+        "house" : "agent|here|oh-my-pi|",
+        "target" : "studio.local|studio.local:8000|Kapitsa",
+        "to" : {
+          "x" : 13.15,
+          "y" : 1.7000000000000002
+        },
+        "tone" : "violet",
+        "toZ" : 2
+      },
+      {
+        "from" : {
+          "x" : 12.900000000000002,
+          "y" : 30.525
+        },
+        "fromZ" : 0.9,
+        "house" : "agent|here|codex|dev-box",
+        "target" : "here|127.0.0.1:8000|vLLM",
+        "to" : {
+          "x" : 3,
+          "y" : 20.55
+        },
+        "tone" : "violet",
+        "toZ" : 0.55
+      },
+      {
+        "from" : {
+          "x" : 25.1,
+          "y" : 8.85
+        },
+        "fromZ" : 1.22,
+        "house" : "agent|studio.local|claude-code|ubuntu-vm",
+        "target" : "tools|here",
+        "to" : {
+          "x" : 8.4,
+          "y" : 20.2
+        },
+        "tone" : "teal",
+        "toZ" : 1.1
+      }
+    ],
     "buildings" : [
       {
         "activityUnknown" : false,
@@ -7432,7 +7628,7 @@
           "h" : 0.55,
           "w" : 4.4,
           "x" : 7.8999999999999995,
-          "y" : 17.86
+          "y" : 14.5
         },
         "busy" : 4,
         "caption" : "4 of 4 desks busy · 6 waiting · 64 tok\/s",
@@ -7441,7 +7637,7 @@
         "engine" : "llama.cpp",
         "entry" : {
           "x" : 10.1,
-          "y" : 20.759999999999998
+          "y" : 17.4
         },
         "entryFront" : true,
         "id" : "here|127.0.0.1:8080|llama.cpp",
@@ -7451,19 +7647,19 @@
         "inPath" : [
           {
             "x" : -1.4,
-            "y" : 21.159999999999997
+            "y" : 17.8
           },
           {
             "x" : 9.84,
-            "y" : 21.159999999999997
+            "y" : 17.8
           },
           {
             "x" : 9.84,
-            "y" : 20.759999999999998
+            "y" : 17.4
           }
         ],
         "labelBelow" : false,
-        "lane" : 21.36,
+        "lane" : 18,
         "limitKnown" : true,
         "line" : "llama.cpp · 4\/4 busy · 6 waiting · 64 tok\/s",
         "lit" : 1,
@@ -7532,15 +7728,15 @@
         "path" : [
           {
             "x" : 10.1,
-            "y" : 20.759999999999998
+            "y" : 17.4
           },
           {
             "x" : 10.1,
-            "y" : 21.36
+            "y" : 18
           },
           {
-            "x" : 18.099999999999998,
-            "y" : 21.36
+            "x" : 19.85,
+            "y" : 18
           }
         ],
         "plot" : "here",
@@ -7552,7 +7748,7 @@
         "tone" : "amber",
         "trouble" : "Requests are waiting in line",
         "x" : 10.1,
-        "y" : 19.31
+        "y" : 15.95
       },
       {
         "activityUnknown" : true,
@@ -7565,7 +7761,7 @@
           "h" : 1.5,
           "w" : 2.6,
           "x" : 13.2,
-          "y" : 18.36
+          "y" : 15
         },
         "busy" : 0,
         "caption" : "Loaded · activity not reported",
@@ -7574,7 +7770,7 @@
         "engine" : "LM Studio",
         "entry" : {
           "x" : 14.5,
-          "y" : 20.759999999999998
+          "y" : 17.4
         },
         "entryFront" : true,
         "id" : "here|127.0.0.1:1234|LM Studio",
@@ -7584,19 +7780,19 @@
         "inPath" : [
           {
             "x" : -1.4,
-            "y" : 21.159999999999997
+            "y" : 17.8
           },
           {
             "x" : 14.24,
-            "y" : 21.159999999999997
+            "y" : 17.8
           },
           {
             "x" : 14.24,
-            "y" : 20.759999999999998
+            "y" : 17.4
           }
         ],
         "labelBelow" : false,
-        "lane" : 21.36,
+        "lane" : 18,
         "limitKnown" : false,
         "line" : "LM Studio · Loaded · activity not visible",
         "lit" : 0.45,
@@ -7649,15 +7845,15 @@
         "path" : [
           {
             "x" : 14.5,
-            "y" : 20.759999999999998
+            "y" : 17.4
           },
           {
             "x" : 14.5,
-            "y" : 21.36
+            "y" : 18
           },
           {
-            "x" : 18.099999999999998,
-            "y" : 21.36
+            "x" : 19.85,
+            "y" : 18
           }
         ],
         "plot" : "here",
@@ -7669,7 +7865,7 @@
         "tone" : "grey",
         "trouble" : "",
         "x" : 14.5,
-        "y" : 19.56
+        "y" : 16.2
       },
       {
         "activityUnknown" : false,
@@ -7682,7 +7878,7 @@
           "h" : 0.55,
           "w" : 4.4,
           "x" : 0.8,
-          "y" : 22.56
+          "y" : 19.2
         },
         "busy" : 3,
         "caption" : "3 of 8 desks busy · 143 tok\/s",
@@ -7691,7 +7887,7 @@
         "engine" : "vLLM",
         "entry" : {
           "x" : 3,
-          "y" : 22.56
+          "y" : 19.2
         },
         "entryFront" : false,
         "id" : "here|127.0.0.1:8000|vLLM",
@@ -7701,19 +7897,19 @@
         "inPath" : [
           {
             "x" : -1.4,
-            "y" : 21.959999999999997
+            "y" : 18.6
           },
           {
             "x" : 2.74,
-            "y" : 21.959999999999997
+            "y" : 18.6
           },
           {
             "x" : 2.74,
-            "y" : 22.56
+            "y" : 19.2
           }
         ],
         "labelBelow" : true,
-        "lane" : 21.759999999999998,
+        "lane" : 18.4,
         "limitKnown" : true,
         "line" : "vLLM · 3\/8 busy · 143 tok\/s",
         "lit" : 1,
@@ -7782,15 +7978,15 @@
         "path" : [
           {
             "x" : 3,
-            "y" : 22.56
+            "y" : 19.2
           },
           {
             "x" : 3,
-            "y" : 21.759999999999998
+            "y" : 18.4
           },
           {
-            "x" : 18.099999999999998,
-            "y" : 21.759999999999998
+            "x" : 19.85,
+            "y" : 18.4
           }
         ],
         "plot" : "here",
@@ -7802,7 +7998,7 @@
         "tone" : "violet",
         "trouble" : "",
         "x" : 3,
-        "y" : 23.909999999999997
+        "y" : 20.55
       },
       {
         "activityUnknown" : false,
@@ -7815,7 +8011,7 @@
           "h" : 1.1,
           "w" : 2.4,
           "x" : 7.200000000000001,
-          "y" : 22.56
+          "y" : 19.2
         },
         "busy" : 0,
         "caption" : "2 MCP servers coding agents use on Forge",
@@ -7824,7 +8020,7 @@
         "engine" : "MCP servers",
         "entry" : {
           "x" : 8.4,
-          "y" : 22.56
+          "y" : 19.2
         },
         "entryFront" : false,
         "id" : "tools|here",
@@ -7835,7 +8031,7 @@
 
         ],
         "labelBelow" : true,
-        "lane" : 21.759999999999998,
+        "lane" : 18.4,
         "limitKnown" : false,
         "line" : "MCP servers · 48 s in the last hour",
         "lit" : 0.45,
@@ -7869,7 +8065,7 @@
         "tone" : "teal",
         "trouble" : "",
         "x" : 8.4,
-        "y" : 23.56
+        "y" : 20.2
       },
       {
         "activityUnknown" : false,
@@ -7881,7 +8077,7 @@
           "d" : 2.2,
           "h" : 2,
           "w" : 3.6,
-          "x" : 9.599999999999996,
+          "x" : 11.35,
           "y" : 0.6000000000000001
         },
         "busy" : 0,
@@ -7890,7 +8086,7 @@
         "desks" : 0,
         "engine" : "Kapitsa",
         "entry" : {
-          "x" : 11.399999999999997,
+          "x" : 13.15,
           "y" : 2.8000000000000003
         },
         "entryFront" : true,
@@ -7900,15 +8096,15 @@
         "inflowSpeed" : 0.9,
         "inPath" : [
           {
-            "x" : 7.4999999999999964,
+            "x" : 9.25,
             "y" : 3.2
           },
           {
-            "x" : 11.139999999999997,
+            "x" : 12.89,
             "y" : 3.2
           },
           {
-            "x" : 11.139999999999997,
+            "x" : 12.89,
             "y" : 2.8000000000000003
           }
         ],
@@ -7965,15 +8161,15 @@
         "model" : "DeepSeek-R2-70B",
         "path" : [
           {
-            "x" : 11.399999999999997,
+            "x" : 13.15,
             "y" : 2.8000000000000003
           },
           {
-            "x" : 11.399999999999997,
+            "x" : 13.15,
             "y" : 3.4000000000000004
           },
           {
-            "x" : 21.749999999999996,
+            "x" : 32,
             "y" : 3.4000000000000004
           }
         ],
@@ -7985,7 +8181,7 @@
         "streamSpeed" : 1.39375,
         "tone" : "violet",
         "trouble" : "",
-        "x" : 11.399999999999997,
+        "x" : 13.15,
         "y" : 1.7000000000000002
       },
       {
@@ -7998,7 +8194,7 @@
           "d" : 2.1,
           "h" : 1.7,
           "w" : 2.7,
-          "x" : 9.399999999999997,
+          "x" : 11.15,
           "y" : 4.6
         },
         "busy" : 0,
@@ -8007,7 +8203,7 @@
         "desks" : 0,
         "engine" : "oMLX",
         "entry" : {
-          "x" : 10.749999999999996,
+          "x" : 12.5,
           "y" : 4.6
         },
         "entryFront" : false,
@@ -8017,15 +8213,15 @@
         "inflowSpeed" : 0,
         "inPath" : [
           {
-            "x" : 7.4999999999999964,
+            "x" : 9.25,
             "y" : 4
           },
           {
-            "x" : 10.489999999999997,
+            "x" : 12.24,
             "y" : 4
           },
           {
-            "x" : 10.489999999999997,
+            "x" : 12.24,
             "y" : 4.6
           }
         ],
@@ -8082,15 +8278,15 @@
         "model" : "Qwen3.8-Flash-Next",
         "path" : [
           {
-            "x" : 10.749999999999996,
+            "x" : 12.5,
             "y" : 4.6
           },
           {
-            "x" : 10.749999999999996,
+            "x" : 12.5,
             "y" : 3.8000000000000003
           },
           {
-            "x" : 21.749999999999996,
+            "x" : 32,
             "y" : 3.8000000000000003
           }
         ],
@@ -8102,7 +8298,7 @@
         "streamSpeed" : 0,
         "tone" : "blue",
         "trouble" : "",
-        "x" : 10.749999999999996,
+        "x" : 12.5,
         "y" : 5.6499999999999995
       },
       {
@@ -8115,7 +8311,7 @@
           "d" : 2.4,
           "h" : 1.5,
           "w" : 2.6,
-          "x" : 12.999999999999996,
+          "x" : 14.75,
           "y" : 4.6
         },
         "busy" : 0,
@@ -8124,7 +8320,7 @@
         "desks" : 0,
         "engine" : "oMLX",
         "entry" : {
-          "x" : 14.299999999999997,
+          "x" : 16.05,
           "y" : 4.6
         },
         "entryFront" : false,
@@ -8134,15 +8330,15 @@
         "inflowSpeed" : 0,
         "inPath" : [
           {
-            "x" : 7.4999999999999964,
+            "x" : 9.25,
             "y" : 4
           },
           {
-            "x" : 14.039999999999996,
+            "x" : 15.79,
             "y" : 4
           },
           {
-            "x" : 14.039999999999996,
+            "x" : 15.79,
             "y" : 4.6
           }
         ],
@@ -8199,15 +8395,15 @@
         "model" : "bge-m3-mlx-8bit",
         "path" : [
           {
-            "x" : 14.299999999999997,
+            "x" : 16.05,
             "y" : 4.6
           },
           {
-            "x" : 14.299999999999997,
+            "x" : 16.05,
             "y" : 3.8000000000000003
           },
           {
-            "x" : 21.749999999999996,
+            "x" : 32,
             "y" : 3.8000000000000003
           }
         ],
@@ -8219,7 +8415,7 @@
         "streamSpeed" : 0,
         "tone" : "grey",
         "trouble" : "",
-        "x" : 14.299999999999997,
+        "x" : 16.05,
         "y" : 5.8
       },
       {
@@ -8232,7 +8428,7 @@
           "d" : 2,
           "h" : 1.1,
           "w" : 2.4,
-          "x" : 17.599999999999994,
+          "x" : 19.35,
           "y" : 4.6
         },
         "busy" : 0,
@@ -8241,7 +8437,7 @@
         "desks" : 0,
         "engine" : "MCP servers",
         "entry" : {
-          "x" : 18.799999999999997,
+          "x" : 20.549999999999997,
           "y" : 4.6
         },
         "entryFront" : false,
@@ -8279,7 +8475,7 @@
         "streamSpeed" : 0,
         "tone" : "teal",
         "trouble" : "",
-        "x" : 18.799999999999997,
+        "x" : 20.549999999999997,
         "y" : 5.6
       },
       {
@@ -8292,17 +8488,17 @@
           "d" : 1.3,
           "h" : 1.3,
           "w" : 2.4,
-          "x" : 23.9,
-          "y" : 19.459999999999997
+          "x" : 25.650000000000002,
+          "y" : 16.1
         },
         "busy" : 0,
-        "caption" : "Not running · last seen 534988 min ago",
+        "caption" : "Not running · last seen 545718 min ago",
         "deskColumns" : 1,
         "desks" : 0,
         "engine" : "llama.cpp",
         "entry" : {
-          "x" : 25.099999999999998,
-          "y" : 20.759999999999998
+          "x" : 26.85,
+          "y" : 17.4
         },
         "entryFront" : true,
         "id" : "192.168.1.40|192.168.1.40:8080|llama.cpp",
@@ -8311,20 +8507,20 @@
         "inflowSpeed" : 0,
         "inPath" : [
           {
-            "x" : 19.2,
-            "y" : 21.159999999999997
+            "x" : 20.950000000000003,
+            "y" : 17.8
           },
           {
-            "x" : 24.839999999999996,
-            "y" : 21.159999999999997
+            "x" : 26.590000000000003,
+            "y" : 17.8
           },
           {
-            "x" : 24.839999999999996,
-            "y" : 20.759999999999998
+            "x" : 26.590000000000003,
+            "y" : 17.4
           }
         ],
         "labelBelow" : false,
-        "lane" : 21.36,
+        "lane" : 18,
         "limitKnown" : false,
         "line" : "llama.cpp · Not running · last seen 2 h ago",
         "lit" : 0.12,
@@ -8376,16 +8572,16 @@
         "model" : "Coder",
         "path" : [
           {
-            "x" : 25.099999999999998,
-            "y" : 20.759999999999998
+            "x" : 26.85,
+            "y" : 17.4
           },
           {
-            "x" : 25.099999999999998,
-            "y" : 21.36
+            "x" : 26.85,
+            "y" : 18
           },
           {
-            "x" : 26.999999999999996,
-            "y" : 21.36
+            "x" : 28.75,
+            "y" : 18
           }
         ],
         "plot" : "192.168.1.40",
@@ -8396,10 +8592,11 @@
         "streamSpeed" : 0,
         "tone" : "grey",
         "trouble" : "",
-        "x" : 25.099999999999998,
-        "y" : 20.11
+        "x" : 26.85,
+        "y" : 16.75
       }
     ],
+    "busy" : true,
     "couriers" : [
       {
         "dots" : 5,
@@ -8410,34 +8607,34 @@
         "path" : [
           {
             "x" : 10.36,
-            "y" : 20.759999999999998
+            "y" : 17.4
           },
           {
             "x" : 10.36,
-            "y" : 21.56
+            "y" : 18.2
           },
           {
-            "x" : 16.499999999999996,
-            "y" : 21.56
+            "x" : 18.25,
+            "y" : 18.2
           },
           {
-            "x" : 16.499999999999996,
-            "y" : 17.259999999999998
+            "x" : 18.25,
+            "y" : 13.9
           },
           {
-            "x" : 16.499999999999996,
-            "y" : 14.76
+            "x" : 18.25,
+            "y" : 11.4
           },
           {
-            "x" : 16.499999999999996,
+            "x" : 18.25,
             "y" : 3.6
           },
           {
-            "x" : 19.06,
+            "x" : 20.81,
             "y" : 3.6
           },
           {
-            "x" : 19.06,
+            "x" : 20.81,
             "y" : 4.6
           }
         ],
@@ -8463,109 +8660,109 @@
           "about" : "here",
           "say" : "Forge's graphics card is 92% busy.",
           "x" : 1.3,
-          "y" : 21.559999999999995
+          "y" : 18.2
         },
         {
           "about" : "here|127.0.0.1:8000|vLLM",
           "say" : "Gemma-3-12B is cruising. 143 tokens a second and nobody waiting.",
           "x" : 3,
-          "y" : 21.56
+          "y" : 18.2
         },
         {
           "about" : "tools|here",
           "say" : "The tools coding agents use on this machine: files, wiki. Nobody is waiting on one.",
           "x" : 8.4,
-          "y" : 21.56
+          "y" : 18.2
         },
         {
           "about" : "here|127.0.0.1:8080|llama.cpp",
           "say" : "Qwen3-Coder-30B has every desk busy and 6 requests in line. More slots would help, if memory allows.",
           "x" : 10.1,
-          "y" : 21.56
+          "y" : 18.2
         },
         {
           "about" : "here|127.0.0.1:1234|LM Studio",
           "say" : "Phi-4-mini is loaded. LM Studio doesn't say what it is working on.",
           "x" : 14.5,
-          "y" : 21.56
+          "y" : 18.2
         },
         {
           "about" : "",
           "say" : "",
-          "x" : 16.499999999999996,
-          "y" : 21.559999999999995
+          "x" : 18.25,
+          "y" : 18.2
         },
         {
           "about" : "",
           "say" : "",
-          "x" : 16.499999999999996,
-          "y" : 17.259999999999998
+          "x" : 18.25,
+          "y" : 13.9
         },
         {
           "about" : "",
           "say" : "",
-          "x" : 16.499999999999996,
-          "y" : 14.76
+          "x" : 18.25,
+          "y" : 11.4
         },
         {
           "about" : "",
           "say" : "",
-          "x" : 16.499999999999996,
+          "x" : 18.25,
           "y" : 3.6
         },
         {
           "about" : "studio.local|studio.local:8010|oMLX",
           "say" : "Qwen3.8-Flash-Next is still being loaded into memory.",
-          "x" : 10.749999999999996,
+          "x" : 12.5,
           "y" : 3.6
         },
         {
           "about" : "studio.local|studio.local:8000|Kapitsa",
           "say" : "DeepSeek-R2-70B is writing, but Kapitsa only tells me how fast, not how many.",
-          "x" : 11.399999999999997,
+          "x" : 13.15,
           "y" : 3.6000000000000005
         },
         {
           "about" : "studio.local|studio.local:8010|oMLX|bge-m3-mlx-8bit",
           "say" : "bge-m3-mlx-8bit is loaded. oMLX doesn't say what it is working on.",
-          "x" : 14.299999999999997,
+          "x" : 16.05,
           "y" : 3.6
         },
         {
           "about" : "studio.local",
           "say" : "Studio is running hot and slowing itself down. I would give it some air.",
-          "x" : 15.099999999999996,
+          "x" : 16.849999999999998,
           "y" : 3.6
         },
         {
           "about" : "tools|studio.local",
           "say" : "An agent is waiting on a tool here. An agent is waiting on search.",
-          "x" : 18.799999999999997,
+          "x" : 20.549999999999997,
           "y" : 3.6
         },
         {
           "about" : "",
           "say" : "",
-          "x" : 16.499999999999996,
+          "x" : 18.25,
           "y" : 3.6
         },
         {
           "about" : "",
           "say" : "",
-          "x" : 16.499999999999996,
-          "y" : 14.76
+          "x" : 18.25,
+          "y" : 11.4
         },
         {
           "about" : "",
           "say" : "",
-          "x" : 16.499999999999996,
-          "y" : 17.259999999999998
+          "x" : 18.25,
+          "y" : 13.9
         },
         {
           "about" : "",
           "say" : "",
-          "x" : 16.499999999999996,
-          "y" : 21.559999999999995
+          "x" : 18.25,
+          "y" : 18.2
         }
       ]
     },
@@ -8603,6 +8800,10 @@
         "tone" : "ink"
       },
       {
+        "label" : "A house is a coding agent: a window per session, a beam to what it waits on",
+        "tone" : "violet"
+      },
+      {
         "label" : "Dashed and dark: not running",
         "tone" : "grey"
       }
@@ -8612,12 +8813,12 @@
         "ok" : true,
         "points" : [
           {
-            "x" : 16.499999999999996,
-            "y" : 17.259999999999998
+            "x" : 18.25,
+            "y" : 13.9
           },
           {
-            "x" : 16.499999999999996,
-            "y" : 14.76
+            "x" : 18.25,
+            "y" : 11.4
           }
         ]
       },
@@ -8625,12 +8826,12 @@
         "ok" : false,
         "points" : [
           {
-            "x" : 18.099999999999998,
-            "y" : 21.559999999999995
+            "x" : 19.85,
+            "y" : 18.2
           },
           {
-            "x" : 20.599999999999998,
-            "y" : 21.559999999999995
+            "x" : 22.35,
+            "y" : 18.2
           }
         ]
       }
@@ -8647,30 +8848,159 @@
               "h" : 0.62,
               "w" : 0.46,
               "x" : 2.1,
-              "y" : 26.409999999999997
+              "y" : 23.05
             },
             "label" : "96 MB"
           }
         ],
         "chip" : "",
-        "depth" : 16.9,
+        "depth" : 18.2,
         "detail" : "RTX 5090 · 64 GB",
         "fan" : 5.952000000000001,
         "hot" : false,
+        "houses" : [
+          {
+            "agent" : "claude-code",
+            "annexes" : [
+              {
+                "lit" : true,
+                "target" : "tools|studio.local",
+                "text" : "Subagent: in search.find · 2.0 s",
+                "tone" : "teal"
+              }
+            ],
+            "block" : {
+              "d" : 1.2,
+              "h" : 0.8,
+              "w" : 1.6,
+              "x" : 11.850000000000001,
+              "y" : 23.05
+            },
+            "hover" : "Claude Code",
+            "id" : "agent|here|claude-code|",
+            "mark" : "CC",
+            "plot" : "here",
+            "roof" : 0.42,
+            "shape" : "house",
+            "sub" : "tokenmeter: waiting on Qwen3-Coder-30B · 8.0 s\ntokenmeter: in Bash, past its usual time · 41 s\nSubagent: in search.find · 2.0 s",
+            "title" : "Claude Code",
+            "windows" : [
+              {
+                "lit" : true,
+                "target" : "here|127.0.0.1:8080|llama.cpp",
+                "text" : "tokenmeter: waiting on Qwen3-Coder-30B · 8.0 s",
+                "tone" : "violet"
+              },
+              {
+                "lit" : true,
+                "target" : "",
+                "text" : "tokenmeter: in Bash, past its usual time · 41 s",
+                "tone" : "amber"
+              }
+            ]
+          },
+          {
+            "agent" : "oh-my-pi",
+            "annexes" : [
+
+            ],
+            "block" : {
+              "d" : 1.2,
+              "h" : 0.8,
+              "w" : 1.6,
+              "x" : 11.850000000000001,
+              "y" : 25.35
+            },
+            "hover" : "oh-my-pi",
+            "id" : "agent|here|oh-my-pi|",
+            "mark" : "π",
+            "plot" : "here",
+            "roof" : 0.42,
+            "shape" : "house",
+            "sub" : "tokenmeter: waiting on DeepSeek-R2-70B · 22 s",
+            "title" : "oh-my-pi",
+            "windows" : [
+              {
+                "lit" : true,
+                "target" : "studio.local|studio.local:8000|Kapitsa",
+                "text" : "tokenmeter: waiting on DeepSeek-R2-70B · 22 s",
+                "tone" : "violet"
+              }
+            ]
+          },
+          {
+            "agent" : "opencode",
+            "annexes" : [
+
+            ],
+            "block" : {
+              "d" : 1.2,
+              "h" : 0.8,
+              "w" : 1.6,
+              "x" : 11.850000000000001,
+              "y" : 27.65
+            },
+            "hover" : "OpenCode",
+            "id" : "agent|here|opencode|",
+            "mark" : "OC",
+            "plot" : "here",
+            "roof" : 0.42,
+            "shape" : "house",
+            "sub" : "website: waiting for you · 3 min 0 s",
+            "title" : "OpenCode",
+            "windows" : [
+              {
+                "lit" : false,
+                "target" : "",
+                "text" : "website: waiting for you · 3 min 0 s",
+                "tone" : "grey"
+              }
+            ]
+          },
+          {
+            "agent" : "codex",
+            "annexes" : [
+
+            ],
+            "block" : {
+              "d" : 1.05,
+              "h" : 0.9,
+              "w" : 2.1,
+              "x" : 11.850000000000001,
+              "y" : 30
+            },
+            "hover" : "Codex · Docker · dev-box",
+            "id" : "agent|here|codex|dev-box",
+            "mark" : "CX",
+            "plot" : "here",
+            "roof" : 0,
+            "shape" : "container",
+            "sub" : "tokenmeter: waiting on Gemma-3-12B · 4.0 s",
+            "title" : "Codex",
+            "windows" : [
+              {
+                "lit" : true,
+                "target" : "here|127.0.0.1:8000|vLLM",
+                "text" : "tokenmeter: waiting on Gemma-3-12B · 4.0 s",
+                "tone" : "violet"
+              }
+            ]
+          }
+        ],
         "id" : "here",
         "label" : "left",
         "lamps" : [
           {
             "x" : 2.9,
-            "y" : 21.009999999999998
+            "y" : 17.65
           },
           {
-            "x" : 15.849999999999998,
-            "y" : 21.009999999999998
+            "x" : 17.6,
+            "y" : 17.65
           },
           {
-            "x" : 17.7,
-            "y" : 22.11
+            "x" : 19.450000000000003,
+            "y" : 18.75
           }
         ],
         "load" : 0.92,
@@ -8746,7 +9076,7 @@
             "title" : "Core 0 · 66%",
             "w" : 0.62,
             "x" : 0.62,
-            "y" : 26.11
+            "y" : 22.75
           },
           {
             "cells" : [
@@ -8758,7 +9088,7 @@
             "title" : "Core 1 · 72%",
             "w" : 0.62,
             "x" : 0.62,
-            "y" : 26.709999999999997
+            "y" : 23.35
           },
           {
             "cells" : [
@@ -8770,7 +9100,7 @@
             "title" : "Core 2 · 67%",
             "w" : 0.62,
             "x" : 0.62,
-            "y" : 27.309999999999995
+            "y" : 23.95
           },
           {
             "cells" : [
@@ -8782,7 +9112,7 @@
             "title" : "Core 3 · 91%",
             "w" : 0.62,
             "x" : 0.62,
-            "y" : 27.909999999999997
+            "y" : 24.549999999999997
           },
           {
             "cells" : [
@@ -8794,7 +9124,7 @@
             "title" : "Core 4 · 80%",
             "w" : 0.62,
             "x" : 1.3599999999999999,
-            "y" : 26.11
+            "y" : 22.75
           },
           {
             "cells" : [
@@ -8806,7 +9136,7 @@
             "title" : "Core 5 · 91%",
             "w" : 0.62,
             "x" : 1.3599999999999999,
-            "y" : 26.709999999999997
+            "y" : 23.35
           },
           {
             "cells" : [
@@ -8818,7 +9148,7 @@
             "title" : "Core 6 · 83%",
             "w" : 0.62,
             "x" : 1.3599999999999999,
-            "y" : 27.309999999999995
+            "y" : 23.95
           },
           {
             "cells" : [
@@ -8830,7 +9160,7 @@
             "title" : "Core 7 · 60%",
             "w" : 0.62,
             "x" : 1.3599999999999999,
-            "y" : 27.909999999999997
+            "y" : 24.549999999999997
           },
           {
             "cells" : [
@@ -8842,7 +9172,7 @@
             "title" : "Core 8 · 17%",
             "w" : 0.62,
             "x" : 3.0300000000000002,
-            "y" : 26.11
+            "y" : 22.75
           },
           {
             "cells" : [
@@ -8854,7 +9184,7 @@
             "title" : "Core 9 · 39%",
             "w" : 0.62,
             "x" : 3.0300000000000002,
-            "y" : 26.709999999999997
+            "y" : 23.35
           },
           {
             "cells" : [
@@ -8866,7 +9196,7 @@
             "title" : "Core 10 · 29%",
             "w" : 0.62,
             "x" : 3.0300000000000002,
-            "y" : 27.309999999999995
+            "y" : 23.95
           },
           {
             "cells" : [
@@ -8878,7 +9208,7 @@
             "title" : "Core 11 · 11%",
             "w" : 0.62,
             "x" : 3.0300000000000002,
-            "y" : 27.909999999999997
+            "y" : 24.549999999999997
           },
           {
             "cells" : [
@@ -8890,7 +9220,7 @@
             "title" : "Core 12 · 14%",
             "w" : 0.62,
             "x" : 3.7700000000000005,
-            "y" : 26.11
+            "y" : 22.75
           },
           {
             "cells" : [
@@ -8902,7 +9232,7 @@
             "title" : "Core 13 · 19%",
             "w" : 0.62,
             "x" : 3.7700000000000005,
-            "y" : 26.709999999999997
+            "y" : 23.35
           },
           {
             "cells" : [
@@ -8914,7 +9244,7 @@
             "title" : "Core 14 · 44%",
             "w" : 0.62,
             "x" : 3.7700000000000005,
-            "y" : 27.309999999999995
+            "y" : 23.95
           },
           {
             "cells" : [
@@ -8926,28 +9256,28 @@
             "title" : "Core 15 · 25%",
             "w" : 0.62,
             "x" : 3.7700000000000005,
-            "y" : 27.909999999999997
+            "y" : 24.549999999999997
           }
         ],
         "remote" : false,
         "roads" : [
           {
             "d" : 0.8,
-            "w" : 18.099999999999998,
+            "w" : 19.85,
             "x" : 0,
-            "y" : 21.159999999999997
+            "y" : 17.8
           },
           {
             "d" : 3.9,
             "w" : 0.8,
-            "x" : 16.099999999999998,
-            "y" : 17.259999999999998
+            "x" : 17.85,
+            "y" : 13.9
           },
           {
-            "d" : 12.199999999999998,
+            "d" : 13.499999999999998,
             "w" : 0.8,
             "x" : 5.7,
-            "y" : 21.959999999999997
+            "y" : 18.6
           }
         ],
         "state" : "healthy",
@@ -8958,21 +9288,49 @@
             "text" : "CCD 0 · 3D V-Cache",
             "tone" : "pink",
             "x" : 0.6,
-            "y" : 28.659999999999997
+            "y" : 25.299999999999997
           },
           {
             "second" : "",
             "text" : "CCD 1",
             "tone" : "",
             "x" : 3.0100000000000002,
-            "y" : 28.659999999999997
+            "y" : 25.299999999999997
           },
           {
             "second" : "1 turbine = 16 SMs \/ CUs",
             "text" : "GPU 1–3",
             "tone" : "",
             "x" : 6.8500000000000005,
-            "y" : 33.76
+            "y" : 30.4
+          },
+          {
+            "second" : "2 sessions working",
+            "text" : "Claude Code",
+            "tone" : "",
+            "x" : 14.200000000000001,
+            "y" : 22.95
+          },
+          {
+            "second" : "1 session working",
+            "text" : "oh-my-pi",
+            "tone" : "",
+            "x" : 14.200000000000001,
+            "y" : 25.25
+          },
+          {
+            "second" : "1 session, waiting",
+            "text" : "OpenCode",
+            "tone" : "",
+            "x" : 14.200000000000001,
+            "y" : 27.549999999999997
+          },
+          {
+            "second" : "Docker · dev-box · 1 session working",
+            "text" : "Codex",
+            "tone" : "",
+            "x" : 14.700000000000001,
+            "y" : 29.85
           }
         ],
         "title" : "FORGE",
@@ -8982,7 +9340,7 @@
           "h" : 3.2,
           "w" : 1.8,
           "x" : 0.4,
-          "y" : 17.759999999999998
+          "y" : 14.4
         },
         "towers" : [
           {
@@ -8991,7 +9349,7 @@
               "h" : 3.2,
               "w" : 1.8,
               "x" : 0.4,
-              "y" : 17.759999999999998
+              "y" : 14.4
             },
             "fan" : 5.952000000000001,
             "load" : 0.92,
@@ -9004,7 +9362,7 @@
               "h" : 3.2,
               "w" : 1.8,
               "x" : 2.6999999999999997,
-              "y" : 17.759999999999998
+              "y" : 14.4
             },
             "fan" : 2.4800000000000004,
             "load" : 0.3,
@@ -9017,7 +9375,7 @@
               "h" : 3.2,
               "w" : 1.8,
               "x" : 5,
-              "y" : 17.759999999999998
+              "y" : 14.4
             },
             "fan" : 4.216,
             "load" : 0.61,
@@ -9027,36 +9385,36 @@
         ],
         "trees" : [
           {
-            "x" : 17.45,
-            "y" : 18.159999999999997
+            "x" : 19.200000000000003,
+            "y" : 14.8
           },
           {
-            "x" : 17.499999999999996,
-            "y" : 19.259999999999998
+            "x" : 19.25,
+            "y" : 15.9
           },
           {
-            "x" : 17.299999999999997,
-            "y" : 20.259999999999998
+            "x" : 19.05,
+            "y" : 16.9
           },
           {
             "x" : 10.5,
-            "y" : 23.06
+            "y" : 19.700000000000003
           },
           {
             "x" : 11.5,
-            "y" : 23.759999999999998
+            "y" : 20.4
           },
           {
             "x" : 12.1,
-            "y" : 22.86
+            "y" : 19.5
           },
           {
             "x" : 10.9,
-            "y" : 24.36
+            "y" : 21
           },
           {
-            "x" : 13.741929084903093,
-            "y" : 33.82292426537926
+            "x" : 19.410989121359304,
+            "y" : 19.254017910452674
           }
         ],
         "trouble" : "",
@@ -9068,7 +9426,7 @@
             "sub" : "Turbine 1 of 8 · SMs 1–16. A card reports one load, so its turbines turn together.",
             "title" : "GPU 1 · NVIDIA GeForce RTX 4090 · 92%",
             "x" : 7.300000000000001,
-            "y" : 26.559999999999995
+            "y" : 23.2
           },
           {
             "load" : 0.92,
@@ -9077,7 +9435,7 @@
             "sub" : "Turbine 2 of 8 · SMs 17–32. A card reports one load, so its turbines turn together.",
             "title" : "GPU 1 · NVIDIA GeForce RTX 4090 · 92%",
             "x" : 8.3,
-            "y" : 26.559999999999995
+            "y" : 23.2
           },
           {
             "load" : 0.92,
@@ -9086,7 +9444,7 @@
             "sub" : "Turbine 3 of 8 · SMs 33–48. A card reports one load, so its turbines turn together.",
             "title" : "GPU 1 · NVIDIA GeForce RTX 4090 · 92%",
             "x" : 9.3,
-            "y" : 26.559999999999995
+            "y" : 23.2
           },
           {
             "load" : 0.92,
@@ -9095,7 +9453,7 @@
             "sub" : "Turbine 4 of 8 · SMs 49–64. A card reports one load, so its turbines turn together.",
             "title" : "GPU 1 · NVIDIA GeForce RTX 4090 · 92%",
             "x" : 10.3,
-            "y" : 26.559999999999995
+            "y" : 23.2
           },
           {
             "load" : 0.92,
@@ -9104,7 +9462,7 @@
             "sub" : "Turbine 5 of 8 · SMs 65–80. A card reports one load, so its turbines turn together.",
             "title" : "GPU 1 · NVIDIA GeForce RTX 4090 · 92%",
             "x" : 7.300000000000001,
-            "y" : 27.559999999999995
+            "y" : 24.2
           },
           {
             "load" : 0.92,
@@ -9113,7 +9471,7 @@
             "sub" : "Turbine 6 of 8 · SMs 81–96. A card reports one load, so its turbines turn together.",
             "title" : "GPU 1 · NVIDIA GeForce RTX 4090 · 92%",
             "x" : 8.3,
-            "y" : 27.559999999999995
+            "y" : 24.2
           },
           {
             "load" : 0.92,
@@ -9122,7 +9480,7 @@
             "sub" : "Turbine 7 of 8 · SMs 97–112. A card reports one load, so its turbines turn together.",
             "title" : "GPU 1 · NVIDIA GeForce RTX 4090 · 92%",
             "x" : 9.3,
-            "y" : 27.559999999999995
+            "y" : 24.2
           },
           {
             "load" : 0.92,
@@ -9131,7 +9489,7 @@
             "sub" : "Turbine 8 of 8 · SMs 113–128. A card reports one load, so its turbines turn together.",
             "title" : "GPU 1 · NVIDIA GeForce RTX 4090 · 92%",
             "x" : 10.3,
-            "y" : 27.559999999999995
+            "y" : 24.2
           },
           {
             "load" : 0.3,
@@ -9140,7 +9498,7 @@
             "sub" : "Turbine 1 of 8 · SMs 1–16. A card reports one load, so its turbines turn together.",
             "title" : "GPU 2 · NVIDIA GeForce RTX 4090 · 30%",
             "x" : 7.300000000000001,
-            "y" : 29.31
+            "y" : 25.950000000000003
           },
           {
             "load" : 0.3,
@@ -9149,7 +9507,7 @@
             "sub" : "Turbine 2 of 8 · SMs 17–32. A card reports one load, so its turbines turn together.",
             "title" : "GPU 2 · NVIDIA GeForce RTX 4090 · 30%",
             "x" : 8.3,
-            "y" : 29.31
+            "y" : 25.950000000000003
           },
           {
             "load" : 0.3,
@@ -9158,7 +9516,7 @@
             "sub" : "Turbine 3 of 8 · SMs 33–48. A card reports one load, so its turbines turn together.",
             "title" : "GPU 2 · NVIDIA GeForce RTX 4090 · 30%",
             "x" : 9.3,
-            "y" : 29.31
+            "y" : 25.950000000000003
           },
           {
             "load" : 0.3,
@@ -9167,7 +9525,7 @@
             "sub" : "Turbine 4 of 8 · SMs 49–64. A card reports one load, so its turbines turn together.",
             "title" : "GPU 2 · NVIDIA GeForce RTX 4090 · 30%",
             "x" : 10.3,
-            "y" : 29.31
+            "y" : 25.950000000000003
           },
           {
             "load" : 0.3,
@@ -9176,7 +9534,7 @@
             "sub" : "Turbine 5 of 8 · SMs 65–80. A card reports one load, so its turbines turn together.",
             "title" : "GPU 2 · NVIDIA GeForce RTX 4090 · 30%",
             "x" : 7.300000000000001,
-            "y" : 30.31
+            "y" : 26.950000000000003
           },
           {
             "load" : 0.3,
@@ -9185,7 +9543,7 @@
             "sub" : "Turbine 6 of 8 · SMs 81–96. A card reports one load, so its turbines turn together.",
             "title" : "GPU 2 · NVIDIA GeForce RTX 4090 · 30%",
             "x" : 8.3,
-            "y" : 30.31
+            "y" : 26.950000000000003
           },
           {
             "load" : 0.3,
@@ -9194,7 +9552,7 @@
             "sub" : "Turbine 7 of 8 · SMs 97–112. A card reports one load, so its turbines turn together.",
             "title" : "GPU 2 · NVIDIA GeForce RTX 4090 · 30%",
             "x" : 9.3,
-            "y" : 30.31
+            "y" : 26.950000000000003
           },
           {
             "load" : 0.3,
@@ -9203,7 +9561,7 @@
             "sub" : "Turbine 8 of 8 · SMs 113–128. A card reports one load, so its turbines turn together.",
             "title" : "GPU 2 · NVIDIA GeForce RTX 4090 · 30%",
             "x" : 10.3,
-            "y" : 30.31
+            "y" : 26.950000000000003
           },
           {
             "load" : 0.61,
@@ -9212,7 +9570,7 @@
             "sub" : "Turbine 1 of 6 · CUs 1–16. A card reports one load, so its turbines turn together.",
             "title" : "GPU 3 · AMD Radeon PRO W7900 · 61%",
             "x" : 7.300000000000001,
-            "y" : 32.06
+            "y" : 28.700000000000003
           },
           {
             "load" : 0.61,
@@ -9221,7 +9579,7 @@
             "sub" : "Turbine 2 of 6 · CUs 17–32. A card reports one load, so its turbines turn together.",
             "title" : "GPU 3 · AMD Radeon PRO W7900 · 61%",
             "x" : 8.3,
-            "y" : 32.06
+            "y" : 28.700000000000003
           },
           {
             "load" : 0.61,
@@ -9230,7 +9588,7 @@
             "sub" : "Turbine 3 of 6 · CUs 33–48. A card reports one load, so its turbines turn together.",
             "title" : "GPU 3 · AMD Radeon PRO W7900 · 61%",
             "x" : 9.3,
-            "y" : 32.06
+            "y" : 28.700000000000003
           },
           {
             "load" : 0.61,
@@ -9239,7 +9597,7 @@
             "sub" : "Turbine 4 of 6 · CUs 49–64. A card reports one load, so its turbines turn together.",
             "title" : "GPU 3 · AMD Radeon PRO W7900 · 61%",
             "x" : 10.3,
-            "y" : 32.06
+            "y" : 28.700000000000003
           },
           {
             "load" : 0.61,
@@ -9248,7 +9606,7 @@
             "sub" : "Turbine 5 of 6 · CUs 65–80. A card reports one load, so its turbines turn together.",
             "title" : "GPU 3 · AMD Radeon PRO W7900 · 61%",
             "x" : 7.300000000000001,
-            "y" : 33.06
+            "y" : 29.700000000000003
           },
           {
             "load" : 0.61,
@@ -9257,35 +9615,79 @@
             "sub" : "Turbine 6 of 6 · CUs 81–96. A card reports one load, so its turbines turn together.",
             "title" : "GPU 3 · AMD Radeon PRO W7900 · 61%",
             "x" : 8.3,
-            "y" : 33.06
+            "y" : 29.700000000000003
           }
         ],
-        "width" : 18.099999999999998,
+        "width" : 19.85,
         "x" : 0,
-        "y" : 17.259999999999998
+        "y" : 13.9
       },
       {
         "caches" : [
 
         ],
         "chip" : "Slowing down to cool off",
-        "depth" : 14.76,
+        "depth" : 11.4,
         "detail" : "Apple M4 Ultra",
         "fan" : 6.4,
         "hot" : true,
+        "houses" : [
+          {
+            "agent" : "claude-code",
+            "annexes" : [
+
+            ],
+            "block" : {
+              "d" : 1.1,
+              "h" : 0.8,
+              "w" : 1.6,
+              "x" : 24.3,
+              "y" : 8.299999999999999
+            },
+            "glass" : {
+              "d" : 1.9,
+              "h" : 1.5,
+              "w" : 2.7,
+              "x" : 24,
+              "y" : 7.85
+            },
+            "hover" : "Claude Code · VM · ubuntu-vm",
+            "id" : "agent|studio.local|claude-code|ubuntu-vm",
+            "mark" : "CC",
+            "plot" : "studio.local",
+            "roof" : 0.42,
+            "shape" : "vm",
+            "sub" : "tokenmeter: in files.read · 1.0 s\ntokenmeter: running Edit · 3.0 s",
+            "title" : "Claude Code",
+            "windows" : [
+              {
+                "lit" : true,
+                "target" : "tools|here",
+                "text" : "tokenmeter: in files.read · 1.0 s",
+                "tone" : "teal"
+              },
+              {
+                "lit" : true,
+                "target" : "",
+                "text" : "tokenmeter: running Edit · 3.0 s",
+                "tone" : "ink"
+              }
+            ]
+          }
+        ],
         "id" : "studio.local",
         "label" : "right",
         "lamps" : [
           {
-            "x" : 11.799999999999997,
+            "x" : 13.55,
             "y" : 3.0500000000000003
           },
           {
-            "x" : 19.499999999999996,
+            "x" : 29.75,
             "y" : 3.0500000000000003
           },
           {
-            "x" : 21.349999999999994,
+            "x" : 31.6,
             "y" : 4.15
           }
         ],
@@ -9336,7 +9738,7 @@
           {
             "d" : 2.8400000000000003,
             "w" : 6.64,
-            "x" : 9.179999999999996,
+            "x" : 10.93,
             "y" : 4.38
           }
         ],
@@ -9350,7 +9752,7 @@
             "sub" : "Performance core",
             "title" : "Core 0 · 46%",
             "w" : 0.62,
-            "x" : 9.519999999999996,
+            "x" : 11.27,
             "y" : 7.85
           },
           {
@@ -9362,7 +9764,7 @@
             "sub" : "Performance core",
             "title" : "Core 1 · 79%",
             "w" : 0.62,
-            "x" : 9.519999999999996,
+            "x" : 11.27,
             "y" : 8.45
           },
           {
@@ -9374,7 +9776,7 @@
             "sub" : "Performance core",
             "title" : "Core 2 · 69%",
             "w" : 0.62,
-            "x" : 9.519999999999996,
+            "x" : 11.27,
             "y" : 9.049999999999999
           },
           {
@@ -9386,7 +9788,7 @@
             "sub" : "Performance core",
             "title" : "Core 3 · 62%",
             "w" : 0.62,
-            "x" : 9.519999999999996,
+            "x" : 11.27,
             "y" : 9.649999999999999
           },
           {
@@ -9398,7 +9800,7 @@
             "sub" : "Performance core",
             "title" : "Core 4 · 51%",
             "w" : 0.62,
-            "x" : 10.259999999999996,
+            "x" : 12.01,
             "y" : 7.85
           },
           {
@@ -9410,7 +9812,7 @@
             "sub" : "Performance core",
             "title" : "Core 5 · 84%",
             "w" : 0.62,
-            "x" : 10.259999999999996,
+            "x" : 12.01,
             "y" : 8.45
           },
           {
@@ -9422,7 +9824,7 @@
             "sub" : "Performance core",
             "title" : "Core 6 · 80%",
             "w" : 0.62,
-            "x" : 10.259999999999996,
+            "x" : 12.01,
             "y" : 9.049999999999999
           },
           {
@@ -9434,7 +9836,7 @@
             "sub" : "Performance core",
             "title" : "Core 7 · 65%",
             "w" : 0.62,
-            "x" : 10.259999999999996,
+            "x" : 12.01,
             "y" : 9.649999999999999
           },
           {
@@ -9446,7 +9848,7 @@
             "sub" : "Performance core",
             "title" : "Core 8 · 66%",
             "w" : 0.62,
-            "x" : 10.999999999999996,
+            "x" : 12.75,
             "y" : 7.85
           },
           {
@@ -9458,7 +9860,7 @@
             "sub" : "Performance core",
             "title" : "Core 9 · 66%",
             "w" : 0.62,
-            "x" : 10.999999999999996,
+            "x" : 12.75,
             "y" : 8.45
           },
           {
@@ -9470,7 +9872,7 @@
             "sub" : "Performance core",
             "title" : "Core 10 · 36%",
             "w" : 0.62,
-            "x" : 10.999999999999996,
+            "x" : 12.75,
             "y" : 9.049999999999999
           },
           {
@@ -9482,7 +9884,7 @@
             "sub" : "Performance core",
             "title" : "Core 11 · 71%",
             "w" : 0.62,
-            "x" : 10.999999999999996,
+            "x" : 12.75,
             "y" : 9.649999999999999
           },
           {
@@ -9494,7 +9896,7 @@
             "sub" : "Performance core",
             "title" : "Core 12 · 72%",
             "w" : 0.62,
-            "x" : 11.739999999999997,
+            "x" : 13.49,
             "y" : 7.85
           },
           {
@@ -9506,7 +9908,7 @@
             "sub" : "Performance core",
             "title" : "Core 13 · 59%",
             "w" : 0.62,
-            "x" : 11.739999999999997,
+            "x" : 13.49,
             "y" : 8.45
           },
           {
@@ -9518,7 +9920,7 @@
             "sub" : "Performance core",
             "title" : "Core 14 · 86%",
             "w" : 0.62,
-            "x" : 11.739999999999997,
+            "x" : 13.49,
             "y" : 9.049999999999999
           },
           {
@@ -9530,7 +9932,7 @@
             "sub" : "Performance core",
             "title" : "Core 15 · 55%",
             "w" : 0.62,
-            "x" : 11.739999999999997,
+            "x" : 13.49,
             "y" : 9.649999999999999
           },
           {
@@ -9542,7 +9944,7 @@
             "sub" : "Performance core",
             "title" : "Core 16 · 60%",
             "w" : 0.62,
-            "x" : 12.479999999999997,
+            "x" : 14.23,
             "y" : 7.85
           },
           {
@@ -9554,7 +9956,7 @@
             "sub" : "Performance core",
             "title" : "Core 17 · 49%",
             "w" : 0.62,
-            "x" : 12.479999999999997,
+            "x" : 14.23,
             "y" : 8.45
           },
           {
@@ -9566,7 +9968,7 @@
             "sub" : "Performance core",
             "title" : "Core 18 · 94%",
             "w" : 0.62,
-            "x" : 12.479999999999997,
+            "x" : 14.23,
             "y" : 9.049999999999999
           },
           {
@@ -9578,7 +9980,7 @@
             "sub" : "Performance core",
             "title" : "Core 19 · 78%",
             "w" : 0.62,
-            "x" : 12.479999999999997,
+            "x" : 14.23,
             "y" : 9.649999999999999
           },
           {
@@ -9590,7 +9992,7 @@
             "sub" : "Performance core",
             "title" : "Core 20 · 87%",
             "w" : 0.62,
-            "x" : 13.219999999999997,
+            "x" : 14.97,
             "y" : 7.85
           },
           {
@@ -9602,7 +10004,7 @@
             "sub" : "Performance core",
             "title" : "Core 21 · 86%",
             "w" : 0.62,
-            "x" : 13.219999999999997,
+            "x" : 14.97,
             "y" : 8.45
           },
           {
@@ -9614,7 +10016,7 @@
             "sub" : "Performance core",
             "title" : "Core 22 · 38%",
             "w" : 0.62,
-            "x" : 13.219999999999997,
+            "x" : 14.97,
             "y" : 9.049999999999999
           },
           {
@@ -9626,7 +10028,7 @@
             "sub" : "Performance core",
             "title" : "Core 23 · 73%",
             "w" : 0.62,
-            "x" : 13.219999999999997,
+            "x" : 14.97,
             "y" : 9.649999999999999
           },
           {
@@ -9638,7 +10040,7 @@
             "sub" : "Efficiency core",
             "title" : "Core 24 · 6%",
             "w" : 0.5,
-            "x" : 14.389999999999997,
+            "x" : 16.14,
             "y" : 7.89
           },
           {
@@ -9650,7 +10052,7 @@
             "sub" : "Efficiency core",
             "title" : "Core 25 · 7%",
             "w" : 0.5,
-            "x" : 14.389999999999997,
+            "x" : 16.14,
             "y" : 8.49
           },
           {
@@ -9662,7 +10064,7 @@
             "sub" : "Efficiency core",
             "title" : "Core 26 · 14%",
             "w" : 0.5,
-            "x" : 14.389999999999997,
+            "x" : 16.14,
             "y" : 9.09
           },
           {
@@ -9674,7 +10076,7 @@
             "sub" : "Efficiency core",
             "title" : "Core 27 · 13%",
             "w" : 0.5,
-            "x" : 14.389999999999997,
+            "x" : 16.14,
             "y" : 9.69
           },
           {
@@ -9686,7 +10088,7 @@
             "sub" : "Efficiency core",
             "title" : "Core 28 · 29%",
             "w" : 0.5,
-            "x" : 15.129999999999995,
+            "x" : 16.88,
             "y" : 7.89
           },
           {
@@ -9698,7 +10100,7 @@
             "sub" : "Efficiency core",
             "title" : "Core 29 · 18%",
             "w" : 0.5,
-            "x" : 15.129999999999995,
+            "x" : 16.88,
             "y" : 8.49
           },
           {
@@ -9710,7 +10112,7 @@
             "sub" : "Efficiency core",
             "title" : "Core 30 · 19%",
             "w" : 0.5,
-            "x" : 15.129999999999995,
+            "x" : 16.88,
             "y" : 9.09
           },
           {
@@ -9722,7 +10124,7 @@
             "sub" : "Efficiency core",
             "title" : "Core 31 · 19%",
             "w" : 0.5,
-            "x" : 15.129999999999995,
+            "x" : 16.88,
             "y" : 9.69
           }
         ],
@@ -9730,14 +10132,14 @@
         "roads" : [
           {
             "d" : 0.8,
-            "w" : 12.85,
-            "x" : 8.899999999999997,
+            "w" : 21.35,
+            "x" : 10.65,
             "y" : 3.2
           },
           {
-            "d" : 10.759999999999998,
+            "d" : 7.3999999999999995,
             "w" : 0.8,
-            "x" : 16.099999999999994,
+            "x" : 17.85,
             "y" : 4
           }
         ],
@@ -9748,22 +10150,29 @@
             "second" : "",
             "text" : "P cores",
             "tone" : "",
-            "x" : 9.499999999999996,
+            "x" : 11.25,
             "y" : 10.399999999999999
           },
           {
             "second" : "",
             "text" : "E cores",
             "tone" : "",
-            "x" : 14.309999999999995,
+            "x" : 16.06,
             "y" : 10.399999999999999
           },
           {
             "second" : "1 turbine = 8 GPU cores",
             "text" : "GPU",
             "tone" : "",
-            "x" : 17.249999999999996,
+            "x" : 19,
             "y" : 11
+          },
+          {
+            "second" : "VM · ubuntu-vm · 2 sessions working",
+            "text" : "Claude Code",
+            "tone" : "",
+            "x" : 26.950000000000003,
+            "y" : 8.049999999999999
           }
         ],
         "title" : "STUDIO",
@@ -9772,7 +10181,7 @@
           "d" : 1.8,
           "h" : 3.2,
           "w" : 1.8,
-          "x" : 14.199999999999996,
+          "x" : 15.95,
           "y" : 0.5
         },
         "towers" : [
@@ -9781,7 +10190,7 @@
               "d" : 1.8,
               "h" : 3.2,
               "w" : 1.8,
-              "x" : 14.199999999999996,
+              "x" : 15.95,
               "y" : 0.5
             },
             "fan" : 6.4,
@@ -9792,260 +10201,260 @@
         ],
         "trees" : [
           {
-            "x" : 9.999999999999996,
-            "y" : 14.26
-          },
-          {
-            "x" : 11.199999999999996,
-            "y" : 14.31
-          },
-          {
-            "x" : 17.499999999999996,
-            "y" : 14.36
-          },
-          {
-            "x" : 20.9,
+            "x" : 22.65,
             "y" : 5.1
           },
           {
-            "x" : 21.299999999999997,
+            "x" : 23.65,
+            "y" : 5.8
+          },
+          {
+            "x" : 24.25,
+            "y" : 4.9
+          },
+          {
+            "x" : 23.05,
             "y" : 6.4
           },
           {
-            "x" : 9.21750513417646,
-            "y" : 12.11001583322417
+            "x" : 31.493642454602522,
+            "y" : 6.400885701127701
           },
           {
-            "x" : 14.804564278188625,
-            "y" : 14.429548082075199
+            "x" : 11.238414941758384,
+            "y" : 4.278693960839303
           },
           {
-            "x" : 21.39651854307623,
-            "y" : 13.131144611894271
+            "x" : 31.32656214486807,
+            "y" : 5.424880385635189
           },
           {
-            "x" : 12.1376988154673,
-            "y" : 14.403339454305824
+            "x" : 31.2055979658314,
+            "y" : 2.45777869534737
           },
           {
-            "x" : 15.73666624499019,
-            "y" : 14.401119721803116
+            "x" : 30.989805592085467,
+            "y" : 7.058182952575445
           },
           {
-            "x" : 9.26022252418599,
-            "y" : 14.21272717890748
+            "x" : 30.759254383212536,
+            "y" : 4.288366928774196
           },
           {
-            "x" : 12.838976964759638,
-            "y" : 14.332812060458819
+            "x" : 30.608547297110782,
+            "y" : 5.433735589169083
           },
           {
-            "x" : 18.30203142340993,
-            "y" : 14.318713717606443
+            "x" : 30.54281152441399,
+            "y" : 6.421181735115826
           },
           {
-            "x" : 9.356849764578508,
-            "y" : 4.225153118769522
+            "x" : 30.362292733974755,
+            "y" : 2.469304195111036
           },
           {
-            "x" : 21.218403068222102,
-            "y" : 14.294842334063143
+            "x" : 12.417185366374905,
+            "y" : 4.23999798551202
           },
           {
-            "x" : 19.970235196780408,
-            "y" : 14.260630101509742
+            "x" : 30.214910385517868,
+            "y" : 5.8866480147693085
           },
           {
-            "x" : 19.04163137828465,
-            "y" : 14.22422873861622
+            "x" : 30.203243113395295,
+            "y" : 4.863235928772193
           },
           {
-            "x" : 13.426742829298597,
-            "y" : 14.195606388479938
+            "x" : 30.02416150691257,
+            "y" : 4.207739964457617
           },
           {
-            "x" : 9.495519307728388,
-            "y" : 13.228383101981018
+            "x" : 29.8028914850438,
+            "y" : 7.135844163034346
           },
           {
-            "x" : 21.144669928866783,
-            "y" : 12.058481846717768
+            "x" : 29.6201591768791,
+            "y" : 2.5541232624911943
           },
           {
-            "x" : 20.939030117994403,
-            "y" : 12.67348702642863
+            "x" : 29.49570422256133,
+            "y" : 4.7369428058646745
           },
           {
-            "x" : 20.891047612640534,
-            "y" : 6.920344367405633
+            "x" : 29.39106734093395,
+            "y" : 5.42629190121661
           },
           {
-            "x" : 15.189993038573299,
-            "y" : 13.868865737678133
+            "x" : 29.168477938137947,
+            "y" : 6.577214471802001
           },
           {
-            "x" : 20.829547896594736,
-            "y" : 13.731311711460002
+            "x" : 28.825991137656388,
+            "y" : 2.4832238337089083
           },
           {
-            "x" : 9.822266463048287,
-            "y" : 12.648076392748626
+            "x" : 28.814891498141222,
+            "y" : 4.765689916234843
           },
           {
-            "x" : 20.769768402264447,
-            "y" : 5.969693638552562
+            "x" : 28.735358831047193,
+            "y" : 5.44058989593148
           },
           {
-            "x" : 10.380058786313453,
-            "y" : 13.747711673587183
+            "x" : 28.132877092915585,
+            "y" : 7.090486027777661
           },
           {
-            "x" : 11.756560204817212,
-            "y" : 13.716488148903881
+            "x" : 18.458769062968784,
+            "y" : 2.4382323921805806
           },
           {
-            "x" : 11.01543483635614,
-            "y" : 13.709460366504427
+            "x" : 28.054599980262203,
+            "y" : 5.348258421504143
           },
           {
-            "x" : 12.64239850820624,
-            "y" : 13.698439098640229
+            "x" : 26.24094635496134,
+            "y" : 2.47484326248301
           },
           {
-            "x" : 17.536251551633462,
-            "y" : 13.686768256225477
+            "x" : 24.04389789219014,
+            "y" : 2.480266872248613
           },
           {
-            "x" : 19.5006678376242,
-            "y" : 13.680596840592044
+            "x" : 25.59773800001654,
+            "y" : 2.489313285145909
           },
           {
-            "x" : 18.806906431912207,
-            "y" : 13.674667396267468
+            "x" : 21.142135631653943,
+            "y" : 2.548085315841018
           },
           {
-            "x" : 15.85439646354876,
-            "y" : 13.65594775139878
+            "x" : 26.922350152113943,
+            "y" : 2.5519844845785706
           },
           {
-            "x" : 10.098521174411285,
-            "y" : 11.975496754107299
+            "x" : 27.898582597658965,
+            "y" : 6.383333142916092
           },
           {
-            "x" : 10.113305469707116,
-            "y" : 4.214467404233292
+            "x" : 22.519768402264454,
+            "y" : 2.609693638552563
           },
           {
-            "x" : 13.654873180708378,
-            "y" : 13.294879955058569
+            "x" : 16.450127248191272,
+            "y" : 2.6169184861175023
           },
           {
-            "x" : 20.273731623196504,
-            "y" : 7.143375522479182
+            "x" : 24.8916228606028,
+            "y" : 2.6280891717327184
           },
           {
-            "x" : 15.035867250652515,
-            "y" : 13.223310230763747
+            "x" : 27.70719774058321,
+            "y" : 2.6327517120822455
           },
           {
-            "x" : 14.249571461030278,
-            "y" : 13.191748435396004
+            "x" : 20.538946130974217,
+            "y" : 2.6363929275493145
           },
           {
-            "x" : 11.54473554161828,
-            "y" : 13.157987902159514
+            "x" : 15.763102240317966,
+            "y" : 2.6443806894082815
           },
           {
-            "x" : 10.597417780949032,
-            "y" : 13.153507647158404
+            "x" : 27.846596983845807,
+            "y" : 4.3244582556223055
           },
           {
-            "x" : 20.133756943871262,
-            "y" : 12.597829847000467
+            "x" : 19.207748787318415,
+            "y" : 2.667505007593573
           },
           {
-            "x" : 12.234010074947143,
-            "y" : 13.092037655876922
+            "x" : 19.87525627045077,
+            "y" : 2.6684441944860744
           },
           {
-            "x" : 17.136270244538316,
-            "y" : 13.089805103448453
+            "x" : 21.81409944508225,
+            "y" : 7.101734162744834
           },
           {
-            "x" : 17.757334911093928,
-            "y" : 13.085503992923332
+            "x" : 26.117927177861564,
+            "y" : 7.098411246143516
           },
           {
-            "x" : 12.988435744156593,
-            "y" : 13.080105341704039
+            "x" : 20.6127395721036,
+            "y" : 7.071046546303552
           },
           {
-            "x" : 10.718673463058655,
-            "y" : 12.055349332693732
+            "x" : 19.12781401527114,
+            "y" : 7.058268404840638
           },
           {
-            "x" : 10.781275314470982,
-            "y" : 4.239183598621167
+            "x" : 19.76757109655067,
+            "y" : 7.044056839334954
           },
           {
-            "x" : 19.754875779545976,
-            "y" : 12.085342266187071
+            "x" : 23.197820758100132,
+            "y" : 7.0435742184054115
           },
           {
-            "x" : 18.757793665339697,
-            "y" : 12.705832336338354
+            "x" : 23.990647305692544,
+            "y" : 6.999408658199829
           },
           {
-            "x" : 14.664041778154202,
-            "y" : 12.694836269952358
+            "x" : 26.785770773567492,
+            "y" : 6.97132815944293
           },
           {
-            "x" : 19.627980700409964,
-            "y" : 7.004279941907735
+            "x" : 25.400658388417902,
+            "y" : 6.93008418380091
           },
           {
-            "x" : 11.035842006537129,
-            "y" : 12.612593651862117
+            "x" : 24.658020228069507,
+            "y" : 6.926549801641378
           },
           {
-            "x" : 19.47343969859386,
-            "y" : 12.617843360699336
+            "x" : 27.431478024820095,
+            "y" : 4.780730918004993
           },
           {
-            "x" : 13.755702114687297,
-            "y" : 12.541818413686997
+            "x" : 15.32016545194405,
+            "y" : 4.224002073702143
           },
           {
-            "x" : 11.755509714492943,
-            "y" : 12.52750778928632
+            "x" : 18.941447554640177,
+            "y" : 6.459812901654879
           },
           {
-            "x" : 14.387035530016288,
-            "y" : 12.13862269332487
+            "x" : 22.38193691848777,
+            "y" : 6.454932032095386
           },
           {
-            "x" : 12.824304606060611,
-            "y" : 12.125431357292547
+            "x" : 25.9076915072251,
+            "y" : 6.41694367205164
           },
           {
-            "x" : 15.77939536926802,
-            "y" : 12.119861556348624
+            "x" : 24.28773297400796,
+            "y" : 6.355724994383055
           },
           {
-            "x" : 17.731217658193778,
-            "y" : 12.101492939388264
+            "x" : 26.92464990901528,
+            "y" : 5.994601357730573
           },
           {
-            "x" : 18.41613451915327,
-            "y" : 11.99968801778683
+            "x" : 26.639020666886353,
+            "y" : 5.2725516685051845
           },
           {
-            "x" : 18.691230927717402,
-            "y" : 7.0085417367401535
+            "x" : 26.633845888308713,
+            "y" : 4.261493110291778
           },
           {
-            "x" : 18.555682279175375,
-            "y" : 4.2236701820441525
+            "x" : 26.077511986879397,
+            "y" : 5.810853164152942
+          },
+          {
+            "x" : 25.305084988655288,
+            "y" : 5.802850645197323
           }
         ],
         "trouble" : "Slowing down to cool off",
@@ -10056,7 +10465,7 @@
             "spin" : 6.4,
             "sub" : "Turbine 1 of 10 · GPU cores 1–8. A card reports one load, so its turbines turn together.",
             "title" : "GPU · 93%",
-            "x" : 17.699999999999996,
+            "x" : 19.45,
             "y" : 8.299999999999999
           },
           {
@@ -10065,7 +10474,7 @@
             "spin" : 6.4,
             "sub" : "Turbine 2 of 10 · GPU cores 9–16. A card reports one load, so its turbines turn together.",
             "title" : "GPU · 93%",
-            "x" : 18.699999999999996,
+            "x" : 20.45,
             "y" : 8.299999999999999
           },
           {
@@ -10074,7 +10483,7 @@
             "spin" : 6.4,
             "sub" : "Turbine 3 of 10 · GPU cores 17–24. A card reports one load, so its turbines turn together.",
             "title" : "GPU · 93%",
-            "x" : 19.699999999999996,
+            "x" : 21.450000000000003,
             "y" : 8.299999999999999
           },
           {
@@ -10083,7 +10492,7 @@
             "spin" : 6.4,
             "sub" : "Turbine 4 of 10 · GPU cores 25–32. A card reports one load, so its turbines turn together.",
             "title" : "GPU · 93%",
-            "x" : 20.699999999999996,
+            "x" : 22.450000000000003,
             "y" : 8.299999999999999
           },
           {
@@ -10092,7 +10501,7 @@
             "spin" : 6.4,
             "sub" : "Turbine 5 of 10 · GPU cores 33–40. A card reports one load, so its turbines turn together.",
             "title" : "GPU · 93%",
-            "x" : 17.699999999999996,
+            "x" : 19.45,
             "y" : 9.299999999999999
           },
           {
@@ -10101,7 +10510,7 @@
             "spin" : 6.4,
             "sub" : "Turbine 6 of 10 · GPU cores 41–48. A card reports one load, so its turbines turn together.",
             "title" : "GPU · 93%",
-            "x" : 18.699999999999996,
+            "x" : 20.45,
             "y" : 9.299999999999999
           },
           {
@@ -10110,7 +10519,7 @@
             "spin" : 6.4,
             "sub" : "Turbine 7 of 10 · GPU cores 49–56. A card reports one load, so its turbines turn together.",
             "title" : "GPU · 93%",
-            "x" : 19.699999999999996,
+            "x" : 21.450000000000003,
             "y" : 9.299999999999999
           },
           {
@@ -10119,7 +10528,7 @@
             "spin" : 6.4,
             "sub" : "Turbine 8 of 10 · GPU cores 57–64. A card reports one load, so its turbines turn together.",
             "title" : "GPU · 93%",
-            "x" : 20.699999999999996,
+            "x" : 22.450000000000003,
             "y" : 9.299999999999999
           },
           {
@@ -10128,7 +10537,7 @@
             "spin" : 6.4,
             "sub" : "Turbine 9 of 10 · GPU cores 65–72. A card reports one load, so its turbines turn together.",
             "title" : "GPU · 93%",
-            "x" : 17.699999999999996,
+            "x" : 19.45,
             "y" : 10.3
           },
           {
@@ -10137,12 +10546,12 @@
             "spin" : 6.4,
             "sub" : "Turbine 10 of 10 · GPU cores 73–80. A card reports one load, so its turbines turn together.",
             "title" : "GPU · 93%",
-            "x" : 18.699999999999996,
+            "x" : 20.45,
             "y" : 10.3
           }
         ],
-        "width" : 12.85,
-        "x" : 8.899999999999997,
+        "width" : 21.35,
+        "x" : 10.65,
         "y" : 0
       },
       {
@@ -10154,6 +10563,9 @@
         "detail" : "",
         "fan" : 0.8,
         "hot" : false,
+        "houses" : [
+
+        ],
         "id" : "192.168.1.40",
         "label" : "front",
         "lamps" : [
@@ -10215,8 +10627,8 @@
             "sub" : "The machine isn't answering.",
             "title" : "Cores 0–3 · 0% on average",
             "w" : 0.66,
-            "x" : 21.2,
-            "y" : 24.309999999999995
+            "x" : 22.950000000000003,
+            "y" : 20.95
           },
           {
             "cells" : [
@@ -10230,8 +10642,8 @@
             "sub" : "The machine isn't answering.",
             "title" : "Cores 4–7 · 0% on average",
             "w" : 0.66,
-            "x" : 21.2,
-            "y" : 24.909999999999997
+            "x" : 22.950000000000003,
+            "y" : 21.549999999999997
           },
           {
             "cells" : [
@@ -10245,8 +10657,8 @@
             "sub" : "The machine isn't answering.",
             "title" : "Cores 8–11 · 0% on average",
             "w" : 0.66,
-            "x" : 21.2,
-            "y" : 25.509999999999998
+            "x" : 22.950000000000003,
+            "y" : 22.15
           },
           {
             "cells" : [
@@ -10260,8 +10672,8 @@
             "sub" : "The machine isn't answering.",
             "title" : "Cores 12–15 · 0% on average",
             "w" : 0.66,
-            "x" : 21.2,
-            "y" : 26.109999999999996
+            "x" : 22.950000000000003,
+            "y" : 22.75
           },
           {
             "cells" : [
@@ -10275,8 +10687,8 @@
             "sub" : "The machine isn't answering.",
             "title" : "Cores 16–19 · 0% on average",
             "w" : 0.66,
-            "x" : 21.939999999999998,
-            "y" : 24.309999999999995
+            "x" : 23.69,
+            "y" : 20.95
           },
           {
             "cells" : [
@@ -10290,8 +10702,8 @@
             "sub" : "The machine isn't answering.",
             "title" : "Cores 20–23 · 0% on average",
             "w" : 0.66,
-            "x" : 21.939999999999998,
-            "y" : 24.909999999999997
+            "x" : 23.69,
+            "y" : 21.549999999999997
           },
           {
             "cells" : [
@@ -10305,8 +10717,8 @@
             "sub" : "The machine isn't answering.",
             "title" : "Cores 24–27 · 0% on average",
             "w" : 0.66,
-            "x" : 21.939999999999998,
-            "y" : 25.509999999999998
+            "x" : 23.69,
+            "y" : 22.15
           },
           {
             "cells" : [
@@ -10320,8 +10732,8 @@
             "sub" : "The machine isn't answering.",
             "title" : "Cores 28–31 · 0% on average",
             "w" : 0.66,
-            "x" : 21.939999999999998,
-            "y" : 26.109999999999996
+            "x" : 23.69,
+            "y" : 22.75
           },
           {
             "cells" : [
@@ -10335,8 +10747,8 @@
             "sub" : "The machine isn't answering.",
             "title" : "Cores 32–35 · 0% on average",
             "w" : 0.66,
-            "x" : 22.68,
-            "y" : 24.309999999999995
+            "x" : 24.43,
+            "y" : 20.95
           },
           {
             "cells" : [
@@ -10350,8 +10762,8 @@
             "sub" : "The machine isn't answering.",
             "title" : "Cores 36–39 · 0% on average",
             "w" : 0.66,
-            "x" : 22.68,
-            "y" : 24.909999999999997
+            "x" : 24.43,
+            "y" : 21.549999999999997
           },
           {
             "cells" : [
@@ -10365,8 +10777,8 @@
             "sub" : "The machine isn't answering.",
             "title" : "Cores 40–43 · 0% on average",
             "w" : 0.66,
-            "x" : 22.68,
-            "y" : 25.509999999999998
+            "x" : 24.43,
+            "y" : 22.15
           },
           {
             "cells" : [
@@ -10380,8 +10792,8 @@
             "sub" : "The machine isn't answering.",
             "title" : "Cores 44–47 · 0% on average",
             "w" : 0.66,
-            "x" : 22.68,
-            "y" : 26.109999999999996
+            "x" : 24.43,
+            "y" : 22.75
           },
           {
             "cells" : [
@@ -10395,8 +10807,8 @@
             "sub" : "The machine isn't answering.",
             "title" : "Cores 48–51 · 0% on average",
             "w" : 0.66,
-            "x" : 23.419999999999998,
-            "y" : 24.309999999999995
+            "x" : 25.17,
+            "y" : 20.95
           },
           {
             "cells" : [
@@ -10410,8 +10822,8 @@
             "sub" : "The machine isn't answering.",
             "title" : "Cores 52–55 · 0% on average",
             "w" : 0.66,
-            "x" : 23.419999999999998,
-            "y" : 24.909999999999997
+            "x" : 25.17,
+            "y" : 21.549999999999997
           },
           {
             "cells" : [
@@ -10425,8 +10837,8 @@
             "sub" : "The machine isn't answering.",
             "title" : "Cores 56–59 · 0% on average",
             "w" : 0.66,
-            "x" : 23.419999999999998,
-            "y" : 25.509999999999998
+            "x" : 25.17,
+            "y" : 22.15
           },
           {
             "cells" : [
@@ -10440,8 +10852,8 @@
             "sub" : "The machine isn't answering.",
             "title" : "Cores 60–63 · 0% on average",
             "w" : 0.66,
-            "x" : 23.419999999999998,
-            "y" : 26.109999999999996
+            "x" : 25.17,
+            "y" : 22.75
           }
         ],
         "remote" : true,
@@ -10449,8 +10861,8 @@
           {
             "d" : 0.8,
             "w" : 6.3999999999999995,
-            "x" : 20.599999999999998,
-            "y" : 21.159999999999997
+            "x" : 22.35,
+            "y" : 17.8
           }
         ],
         "state" : "dark",
@@ -10460,8 +10872,8 @@
             "second" : "",
             "text" : "1 panel = 4 cores",
             "tone" : "",
-            "x" : 21.2,
-            "y" : 26.859999999999996
+            "x" : 22.950000000000003,
+            "y" : 23.5
           }
         ],
         "title" : "RACK BOX",
@@ -10470,8 +10882,8 @@
           "d" : 1.8,
           "h" : 3.2,
           "w" : 1.8,
-          "x" : 20.999999999999996,
-          "y" : 18.959999999999997
+          "x" : 22.75,
+          "y" : 15.6
         },
         "towers" : [
           {
@@ -10479,8 +10891,8 @@
               "d" : 1.8,
               "h" : 3.2,
               "w" : 1.8,
-              "x" : 20.999999999999996,
-              "y" : 18.959999999999997
+              "x" : 22.75,
+              "y" : 15.6
             },
             "fan" : 0.8,
             "load" : -1,
@@ -10490,12 +10902,12 @@
         ],
         "trees" : [
           {
-            "x" : 21.599999999999998,
-            "y" : 22.86
+            "x" : 23.35,
+            "y" : 19.5
           },
           {
-            "x" : 25.9,
-            "y" : 22.659999999999997
+            "x" : 27.65,
+            "y" : 19.3
           }
         ],
         "trouble" : "",
@@ -10503,18 +10915,18 @@
 
         ],
         "width" : 6.3999999999999995,
-        "x" : 20.599999999999998,
-        "y" : 18.459999999999997
+        "x" : 22.35,
+        "y" : 15.1
       }
     ],
     "reach" : {
-      "bottom" : 27.129999999999995,
-      "left" : -34.16,
-      "right" : 21.749999999999996,
-      "top" : 3.459999999999998
+      "bottom" : 26.325,
+      "left" : -32.1,
+      "right" : 32,
+      "top" : 4.335
     },
-    "tilesDeep" : 34.16,
-    "tilesWide" : 26.999999999999996,
+    "tilesDeep" : 32.1,
+    "tilesWide" : 32,
     "totals" : [
       {
         "figure" : "2",
@@ -10588,7 +11000,9 @@
       {
         "activityUnknown" : false,
         "art" : "desks",
-        "badges" : [],
+        "badges" : [
+
+        ],
         "block" : {
           "d" : 2.9,
           "h" : 0.55,
@@ -10607,6 +11021,9 @@
         },
         "entryFront" : true,
         "id" : "here|127.0.0.1:8080|llama.cpp",
+        "inflow" : 0,
+        "inflowDots" : 0,
+        "inflowSpeed" : 2.7,
         "inPath" : [
           {
             "x" : -1.4,
@@ -10621,9 +11038,6 @@
             "y" : 20.759999999999998
           }
         ],
-        "inflow" : 0,
-        "inflowDots" : 0,
-        "inflowSpeed" : 2.7,
         "labelBelow" : false,
         "lane" : 21.36,
         "limitKnown" : true,
@@ -10719,7 +11133,9 @@
       {
         "activityUnknown" : true,
         "art" : "windows",
-        "badges" : [],
+        "badges" : [
+
+        ],
         "block" : {
           "d" : 2.4,
           "h" : 1.5,
@@ -10738,6 +11154,9 @@
         },
         "entryFront" : true,
         "id" : "here|127.0.0.1:1234|LM Studio",
+        "inflow" : 0,
+        "inflowDots" : 0,
+        "inflowSpeed" : 0,
         "inPath" : [
           {
             "x" : -1.4,
@@ -10752,9 +11171,6 @@
             "y" : 20.759999999999998
           }
         ],
-        "inflow" : 0,
-        "inflowDots" : 0,
-        "inflowSpeed" : 0,
         "labelBelow" : false,
         "lane" : 21.36,
         "limitKnown" : false,
@@ -10834,7 +11250,9 @@
       {
         "activityUnknown" : false,
         "art" : "desks",
-        "badges" : [],
+        "badges" : [
+
+        ],
         "block" : {
           "d" : 2.7,
           "h" : 0.55,
@@ -10853,6 +11271,9 @@
         },
         "entryFront" : false,
         "id" : "here|127.0.0.1:8000|vLLM",
+        "inflow" : 0,
+        "inflowDots" : 0,
+        "inflowSpeed" : 0.9,
         "inPath" : [
           {
             "x" : -1.4,
@@ -10867,9 +11288,6 @@
             "y" : 22.56
           }
         ],
-        "inflow" : 0,
-        "inflowDots" : 0,
-        "inflowSpeed" : 0.9,
         "labelBelow" : true,
         "lane" : 21.759999999999998,
         "limitKnown" : true,
@@ -10965,7 +11383,9 @@
       {
         "activityUnknown" : false,
         "art" : "tools",
-        "badges" : [],
+        "badges" : [
+
+        ],
         "block" : {
           "d" : 2,
           "h" : 1.1,
@@ -10984,10 +11404,12 @@
         },
         "entryFront" : false,
         "id" : "tools|here",
-        "inPath" : [],
         "inflow" : 0,
         "inflowDots" : 0,
         "inflowSpeed" : 0,
+        "inPath" : [
+
+        ],
         "labelBelow" : true,
         "lane" : 21.759999999999998,
         "limitKnown" : false,
@@ -11011,7 +11433,9 @@
         ],
         "mode" : "loaded",
         "model" : "files, wiki",
-        "path" : [],
+        "path" : [
+
+        ],
         "plot" : "here",
         "queue" : -1,
         "state" : "idle",
@@ -11026,7 +11450,9 @@
       {
         "activityUnknown" : false,
         "art" : "core",
-        "badges" : [],
+        "badges" : [
+
+        ],
         "block" : {
           "d" : 2.2,
           "h" : 2,
@@ -11045,6 +11471,9 @@
         },
         "entryFront" : true,
         "id" : "studio.local|studio.local:8000|Kapitsa",
+        "inflow" : 0,
+        "inflowDots" : 0,
+        "inflowSpeed" : 0.9,
         "inPath" : [
           {
             "x" : 7.4999999999999964,
@@ -11059,9 +11488,6 @@
             "y" : 2.8000000000000003
           }
         ],
-        "inflow" : 0,
-        "inflowDots" : 0,
-        "inflowSpeed" : 0.9,
         "labelBelow" : false,
         "lane" : 3.4000000000000004,
         "limitKnown" : false,
@@ -11141,7 +11567,9 @@
       {
         "activityUnknown" : false,
         "art" : "gauge",
-        "badges" : [],
+        "badges" : [
+
+        ],
         "block" : {
           "d" : 2.1,
           "h" : 1.7,
@@ -11160,6 +11588,9 @@
         },
         "entryFront" : false,
         "id" : "studio.local|studio.local:8010|oMLX",
+        "inflow" : 0,
+        "inflowDots" : 0,
+        "inflowSpeed" : 0,
         "inPath" : [
           {
             "x" : 7.4999999999999964,
@@ -11174,9 +11605,6 @@
             "y" : 4.6
           }
         ],
-        "inflow" : 0,
-        "inflowDots" : 0,
-        "inflowSpeed" : 0,
         "labelBelow" : true,
         "lane" : 3.8000000000000003,
         "limitKnown" : false,
@@ -11256,7 +11684,9 @@
       {
         "activityUnknown" : true,
         "art" : "windows",
-        "badges" : [],
+        "badges" : [
+
+        ],
         "block" : {
           "d" : 2.4,
           "h" : 1.5,
@@ -11275,6 +11705,9 @@
         },
         "entryFront" : false,
         "id" : "studio.local|studio.local:8010|oMLX|bge-m3-mlx-8bit",
+        "inflow" : 0,
+        "inflowDots" : 0,
+        "inflowSpeed" : 0,
         "inPath" : [
           {
             "x" : 7.4999999999999964,
@@ -11289,9 +11722,6 @@
             "y" : 4.6
           }
         ],
-        "inflow" : 0,
-        "inflowDots" : 0,
-        "inflowSpeed" : 0,
         "labelBelow" : true,
         "lane" : 3.8000000000000003,
         "limitKnown" : false,
@@ -11371,7 +11801,9 @@
       {
         "activityUnknown" : false,
         "art" : "tools",
-        "badges" : [],
+        "badges" : [
+
+        ],
         "block" : {
           "d" : 2,
           "h" : 1.1,
@@ -11390,10 +11822,12 @@
         },
         "entryFront" : false,
         "id" : "tools|studio.local",
-        "inPath" : [],
         "inflow" : 0,
         "inflowDots" : 0,
         "inflowSpeed" : 0,
+        "inPath" : [
+
+        ],
         "labelBelow" : true,
         "lane" : 3.8000000000000003,
         "limitKnown" : false,
@@ -11410,7 +11844,9 @@
         ],
         "mode" : "loaded",
         "model" : "search",
-        "path" : [],
+        "path" : [
+
+        ],
         "plot" : "studio.local",
         "queue" : -1,
         "state" : "working",
@@ -11425,7 +11861,9 @@
       {
         "activityUnknown" : false,
         "art" : "dark",
-        "badges" : [],
+        "badges" : [
+
+        ],
         "block" : {
           "d" : 1.3,
           "h" : 1.3,
@@ -11444,6 +11882,9 @@
         },
         "entryFront" : true,
         "id" : "192.168.1.40|192.168.1.40:8080|llama.cpp",
+        "inflow" : 0,
+        "inflowDots" : 0,
+        "inflowSpeed" : 0,
         "inPath" : [
           {
             "x" : 19.2,
@@ -11458,9 +11899,6 @@
             "y" : 20.759999999999998
           }
         ],
-        "inflow" : 0,
-        "inflowDots" : 0,
-        "inflowSpeed" : 0,
         "labelBelow" : false,
         "lane" : 21.36,
         "limitKnown" : false,
@@ -11638,7 +12076,9 @@
       }
     ],
     "guide" : {
-      "route" : []
+      "route" : [
+
+      ]
     },
     "legend" : [
       {
@@ -11800,7 +12240,9 @@
         ],
         "name" : "This machine · Forge",
         "online" : true,
-        "pads" : [],
+        "pads" : [
+
+        ],
         "panels" : [
           {
             "cells" : [
@@ -12331,7 +12773,9 @@
         "y" : 17.259999999999998
       },
       {
-        "caches" : [],
+        "caches" : [
+
+        ],
         "chip" : "Resending 2%",
         "depth" : 14.76,
         "detail" : "Apple M4 Ultra",
@@ -13233,7 +13677,9 @@
         "y" : 0
       },
       {
-        "caches" : [],
+        "caches" : [
+
+        ],
         "chip" : "",
         "depth" : 8.8,
         "detail" : "",
@@ -13241,7 +13687,9 @@
         "hot" : false,
         "id" : "192.168.1.40",
         "label" : "front",
-        "lamps" : [],
+        "lamps" : [
+
+        ],
         "load" : 0,
         "meters" : [
           {
@@ -13289,7 +13737,9 @@
         ],
         "name" : "Rack box",
         "online" : false,
-        "pads" : [],
+        "pads" : [
+
+        ],
         "panels" : [
           {
             "cells" : [
@@ -13587,7 +14037,9 @@
           }
         ],
         "trouble" : "",
-        "turbines" : [],
+        "turbines" : [
+
+        ],
         "width" : 6.3999999999999995,
         "x" : 20.599999999999998,
         "y" : 18.459999999999997

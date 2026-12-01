@@ -138,6 +138,7 @@ enum Tests {
         visibility()
         topology()
         campusScene()
+        campusAgents()
         roomDrawer()
         roomInside()
         campusGuide()

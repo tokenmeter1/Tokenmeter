@@ -308,6 +308,8 @@ expect "AMD behind its bridges: the load still reads" "$(reading "$r")" "None 98
 #     file on the card, and a loop moves its engine time and the card's energy counter on as a real one would:
 #     60% of the time on the card and 150 W.
 intel() { # root want [env...]: name, load and watts to the nearest ten, memory in use, clock, reasons, slot, limit
+# `want` is what the answer must hold before it is taken. Load and watts each come from two readings a moment
+# apart, and either can arrive first, so a card's case waits for both.
     root=$1; want=$2; shift 2
     home=$work/home.$$.$(date +%s%N)
     mkdir -p "$home"
@@ -384,7 +386,7 @@ echo i915 > "$h/name"; echo 0 > "$h/energy1_input"; echo 190000000 > "$h/power1_
 echo 1400 > "$h/fan1_input"; echo 68000 > "$h/temp1_input"
 program "$r" 0000:03:00.0
 tick "$r/proc/4242/fdinfo/7" "$h/energy1_input" i915
-expect "Intel Arc A770 (i915)" "$(intel "$r" watts=150)" \
+expect "Intel Arc A770 (i915)" "$(intel "$r" "load=60 watts=150")" \
     "Intel Arc A770 load=60 watts=150 used=6 mhz=2400 held=power slot=4x16/4x16 limit=190/225 temp=68 rpm=1400"
 kill $ticker; wait $ticker 2>/dev/null || true
 
@@ -411,7 +413,7 @@ echo xe > "$h/name"; echo 0 > "$h/energy1_input"; echo 190000000 > "$h/power1_ma
 echo 61000 > "$h/temp2_input"; echo 100000 > "$h/temp2_crit"; echo 74000 > "$h/temp3_input"; echo 95000 > "$h/temp3_crit"; echo 1650 > "$h/fan2_input"
 program "$r" 0000:03:00.0
 tick "$r/proc/4242/fdinfo/7" "$h/energy1_input" xe
-expect "Intel Arc B580 (xe)" "$(intel "$r" watts=150)" \
+expect "Intel Arc B580 (xe)" "$(intel "$r" "load=60 watts=150")" \
     "Intel Arc B580 load=60 watts=150 used=9 mhz=2850 held=none slot=4x4/4x8 limit=190/190 temp=74 rpm=1650"
 kill $ticker; wait $ticker 2>/dev/null || true
 expect "the B580 slows down at its memory's limit" "$(detail "$r" held=)" "held=none limit=190/190 slot=4x4/4x8 memory=- watts=- slows=95 rpm=1650"

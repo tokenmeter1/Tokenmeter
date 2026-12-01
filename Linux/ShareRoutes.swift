@@ -153,6 +153,18 @@ extension TokenmeterService {
                 ? ShareCards.usage(ownAnswer("/usage", query: machine) ?? [:], range: range, report: report, options: options, now: now, names: names)
                 : ShareCards.cloud(ownAnswer("/costs", query: "range=\(range)&\(machine)") ?? [:], range: range, report: report,
                                    options: options, now: now, names: names)
+        case .week:
+            // Whose week: as the Usage card's scope. Tokens per watt-hour and Gizmo are this machine's.
+            let scope = request.value("machine") ?? "all"
+            let others = (machines?["machines"] as? [[String: Any]] ?? []).filter { ($0["sharesHistory"] as? Bool) == true }
+            let report: [String: Any]? = scope == "here" || (scope == "all" && others.isEmpty) ? status
+                : scope == "all" ? nil
+                : (machines?["machines"] as? [[String: Any]] ?? []).first { ($0["address"] as? String) == scope }?["report"] as? [String: Any]
+            let machine = "machine=" + (scope.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "all")
+            let gizmo = ownAnswer("/gizmo") ?? [:]
+            card = ShareCards.week(usage: ownAnswer("/usage", query: machine) ?? [:],
+                                   performance: ownAnswer("/performance", query: "range=last7Days") ?? [:],
+                                   gizmo: gizmo, report: report, options: options, now: now, names: names)
         case .doctor:
             // The machine's findings: "here" (the default) or a connected machine's address; one by id, else the
             // most serious.

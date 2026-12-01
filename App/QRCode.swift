@@ -50,7 +50,7 @@ enum QRCode {
 
     /// The code as text rows of "1" (dark) and "0", for JSON.
     static func rows(_ text: String) -> [String]? {
-        encode(text)?.map { row in String(row.map { $0 ? "1" : "0" }) }
+        encode(text)?.map { row in row.map { $0 ? "1" : "0" }.joined() }
     }
 
     /// The code drawn with half blocks for a terminal, two rows to a line, with a quiet zone of two modules

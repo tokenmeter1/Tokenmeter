@@ -45,6 +45,9 @@ enum AgentLive {
         /// Where the agent runs: the container, VM or computer its reports came from, or the member of the mesh
         /// whose Tokenmeter saw it. nil for an agent on this machine.
         var machine: String? = nil
+        /// The member of the mesh whose Tokenmeter saw it, by the address this machine knows it under; nil for
+        /// this machine's own. Set where the members' answers are merged.
+        var member: String? = nil
     }
 
     /// `GET /agents/live`.
@@ -260,12 +263,13 @@ enum AgentLiveMesh {
         answers = answers.filter { now.timeIntervalSince($0.value.at) < 10 }
         guard !answers.isEmpty else { return own }
         var running = own.running, recent = own.recent
-        for (_, peer) in answers.sorted(by: { $0.key < $1.key }) {
+        for (address, peer) in answers.sorted(by: { $0.key < $1.key }) {
             // Its running items have run on since it answered.
             let since = max(0, now.timeIntervalSince(peer.at))
             running += peer.answer.running.map { item in
                 var item = item
                 item.machine = item.machine ?? peer.host
+                item.member = address
                 item.seconds += since
                 if let after = item.lateAfter, item.kind == "tool" { item.late = item.seconds > after ? true : nil }
                 return item
@@ -273,6 +277,7 @@ enum AgentLiveMesh {
             recent += peer.answer.recent.map { item in
                 var item = item
                 item.machine = item.machine ?? peer.host
+                item.member = address
                 return item
             }
         }

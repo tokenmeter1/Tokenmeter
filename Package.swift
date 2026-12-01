@@ -36,7 +36,7 @@ let sources = [
     "App/RoomReplay.swift", "App/Stretch.swift", "App/Share.swift", "App/BatteryLog.swift", "App/ShareCompare.swift",
     "App/RoomBackfill.swift",
     "App/RoomLayout.swift",
-    "App/CampusScene.swift", "App/CampusWire.swift",
+    "App/CampusScene.swift", "App/CampusWire.swift", "App/CampusAgents.swift",
     "App/CloudPricing.swift", "App/SpendLedger.swift", "App/SpendRules.swift",
     "App/CommandLine.swift",
     "App/Doctor.swift",
