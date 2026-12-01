@@ -341,6 +341,10 @@ jobs:
         # Model folders of Ollama, LM Studio, Hugging Face and llama.cpp in a home folder of its own: the files are
         # found with their sizes, and a model that never ran gets an estimate from its file. No model is loaded.
         run: sh Linux/tests/models.sh .build/release/tokenmeter
+      - name: OpenTelemetry export
+        # A stand-in collector: nothing is sent until the export is on, then the figures of /metrics arrive under the
+        # same names with the headers given, a refusal is told, and switching it off stops the sending.
+        run: sh Linux/tests/otlp.sh .build/release/tokenmeter
       - name: The idle service stays within its budget
         # Processor time, wake-ups, open files and memory of a service with nothing to watch, over a minute.
         # The stand-in engines of the steps above are stopped first: with them it has work to do.

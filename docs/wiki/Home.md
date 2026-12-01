@@ -19,7 +19,7 @@ Tokenmeter watches the LLM inference servers on your computer, shows how fast th
 ## How-tos
 
 - [The mesh](Mesh.md): putting your machines together, letting one in, removing one, installing on another machine and updating them all
-- [Status endpoint and the `tokenmeter` command](Status-Endpoint.md): JSON, Prometheus/Grafana, status bars, other machines
+- [Status endpoint and the `tokenmeter` command](Status-Endpoint.md): JSON, Prometheus, a Grafana board to import, the OpenTelemetry export, status bars, other machines
 - [the Engine Proxy](Proxy-Mode.md): name the app behind each request, and count tokens for servers that report none
 - [The MCP Proxy](MCP-Proxy.md): time every tool call of a coding agent's MCP server, for any agent
 - [Alerts](Alerts.md): a notification when a server stops or memory runs out

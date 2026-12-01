@@ -79,6 +79,7 @@ final class AlertCenter {
     private func check() {
         sendHeld()
         AlertHeartbeat.tick()
+        OTLPExport.tick()
         TargetStore.shared.tick()
         SpendLedger.shared.tick()
         checkInsights()

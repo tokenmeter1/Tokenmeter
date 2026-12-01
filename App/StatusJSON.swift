@@ -250,53 +250,55 @@ struct StatusReport: Codable, Equatable {
 
     // MARK: Prometheus
 
-    /// The same figures in the Prometheus text format (`GET /metrics`), for Grafana and the like.
-    func prometheus() -> String {
-        var lines: [String] = []
-        func gauge(_ name: String, _ help: String, _ values: [(labels: String, value: Double)], type: String = "gauge") {
-            guard !values.isEmpty else { return }
-            lines.append("# HELP tokenmeter_\(name) \(help)")
-            lines.append("# TYPE tokenmeter_\(name) \(type)")
-            for entry in values { lines.append("tokenmeter_\(name)\(entry.labels) \(Self.number(entry.value))") }
+    /// The figures other programs read, each with its points: the Prometheus page (`GET /metrics`) writes them as
+    /// text, the OpenTelemetry export (App/OTLP.swift) sends the same ones under the same names. Counts, speeds and
+    /// sizes only: no prompt, no reply and no client's name is among them.
+    func metrics() -> [Metric] {
+        var found: [Metric] = []
+        func gauge(_ name: String, _ help: String, _ points: [Metric.Point], counter: Bool = false) {
+            guard !points.isEmpty else { return }
+            found.append(Metric(name: "tokenmeter_" + name, help: help, counter: counter, points: points))
         }
-        func escape(_ value: String) -> String {
-            value.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
-                .replacingOccurrences(of: "\n", with: "\\n")
+        func labels(_ server: Server) -> [Metric.Label] {
+            [.init("engine", server.engine), .init("model", server.model), .init("host", server.host), .init("port", String(server.port))]
         }
-        func labels(_ server: Server) -> String {
-            "{engine=\"\(escape(server.engine))\",model=\"\(escape(server.model))\",host=\"\(escape(server.host))\",port=\"\(server.port)\"}"
+        func each(_ value: (Server) -> Double?, since: Bool = false) -> [Metric.Point] {
+            servers.compactMap { server in value(server).map { Metric.Point(labels: labels(server), value: $0, since: since ? server.startedAt : nil) } }
         }
-        func each(_ value: (Server) -> Double?) -> [(labels: String, value: Double)] {
-            servers.compactMap { server in value(server).map { (labels(server), $0) } }
-        }
-        gauge("servers_online", "Servers answering now.", [("", Double(totals.online))])
+        func one(_ value: Double?) -> [Metric.Point] { value.map { [Metric.Point(labels: [], value: $0)] } ?? [] }
+        gauge("servers_online", "Servers answering now.", one(Double(totals.online)))
         gauge("server_up", "1 while the server is online.", each { $0.isUp ? 1 : 0 })
         gauge("generation_tokens_per_second", "Tokens being written per second.", each(\.generationTPS))
         gauge("prompt_tokens_per_second", "Prompt tokens being read per second.", each(\.promptTPS))
         gauge("active_requests", "Requests being served.", each { $0.activeRequests.map { Double($0) } })
         gauge("deferred_requests", "Requests waiting for a slot.", each { $0.deferredRequests.map { Double($0) } })
-        gauge("tokens_generated_total", "Tokens written since the server started.", each { $0.tokensGenerated.map { Double($0) } }, type: "counter")
-        gauge("prompt_tokens_total", "Prompt tokens read since the server started.", each { $0.promptTokens.map { Double($0) } }, type: "counter")
-        gauge("requests_total", "Requests served since the server started.", each { $0.requestsServed.map { Double($0) } }, type: "counter")
+        gauge("tokens_generated_total", "Tokens written since the server started.", each({ $0.tokensGenerated.map { Double($0) } }, since: true), counter: true)
+        gauge("prompt_tokens_total", "Prompt tokens read since the server started.", each({ $0.promptTokens.map { Double($0) } }, since: true), counter: true)
+        gauge("requests_total", "Requests served since the server started.", each({ $0.requestsServed.map { Double($0) } }, since: true), counter: true)
         gauge("first_token_seconds", "Typical (median) seconds from a request's arrival to its first token.", each { $0.extras?.firstToken })
         gauge("draft_acceptance_ratio", "Share of drafted tokens the main model accepted (speculative decoding).", each { $0.extras?.draftAcceptance })
         gauge("model_memory_gigabytes", "Memory the model uses.", each(\.memoryUsedGB))
         gauge("context_used_ratio", "Share of the usable context in use, 0 to 1.", each(\.contextUsedFraction))
-        gauge("gpu_utilization_percent", "GPU load, 0 to 100.", system.gpuPercent.map { [("", $0)] } ?? [])
-        gauge("gpu_memory_gigabytes", "Memory in use by the GPU.", system.gpuMemoryGB.map { [("", $0)] } ?? [])
-        gauge("power_watts", "What the processor and graphics draw now.", system.powerWatts.map { [("", $0)] } ?? [])
-        gauge("memory_available_gigabytes", "Memory the system can hand out without swapping.", [("", system.memoryAvailableGB)])
-        gauge("memory_total_gigabytes", "Physical memory.", [("", system.memoryTotalGB)])
-        gauge("memory_pressure_level", "1 normal, 2 elevated, 4 critical.", [("", Double(system.memoryPressure))])
-        gauge("swap_used_gigabytes", "Swap in use.", [("", system.swapUsedGB)])
-        gauge("today_tokens", "Tokens counted today, prompt and output.", [("{kind=\"prompt\"}", Double(today.prompt)),
-                                                                           ("{kind=\"cached\"}", Double(today.cached)),
-                                                                           ("{kind=\"output\"}", Double(today.output))])
-        gauge("today_requests", "Requests counted today.", [("", Double(today.requests))])
-        return lines.joined(separator: "\n") + "\n"
+        gauge("gpu_utilization_percent", "GPU load, 0 to 100.", one(system.gpuPercent))
+        gauge("gpu_memory_gigabytes", "Memory in use by the GPU.", one(system.gpuMemoryGB))
+        gauge("power_watts", "What the processor and graphics draw now.", one(system.powerWatts))
+        gauge("memory_available_gigabytes", "Memory the system can hand out without swapping.", one(system.memoryAvailableGB))
+        gauge("memory_total_gigabytes", "Physical memory.", one(system.memoryTotalGB))
+        gauge("memory_pressure_level", "1 normal, 2 elevated, 4 critical.", one(Double(system.memoryPressure)))
+        gauge("swap_used_gigabytes", "Swap in use.", one(system.swapUsedGB))
+        gauge("today_tokens", "Tokens counted today, prompt and output.", [
+            Metric.Point(labels: [.init("kind", "prompt")], value: Double(today.prompt)),
+            Metric.Point(labels: [.init("kind", "cached")], value: Double(today.cached)),
+            Metric.Point(labels: [.init("kind", "output")], value: Double(today.output)),
+        ])
+        gauge("today_requests", "Requests counted today.", one(Double(today.requests)))
+        return found
     }
 
-    private static func number(_ value: Double) -> String {
+    /// The same figures in the Prometheus text format (`GET /metrics`), for Grafana and the like.
+    func prometheus() -> String { Metric.prometheus(metrics()) }
+
+    static func number(_ value: Double) -> String {
         value == value.rounded() && abs(value) < 1e15 ? String(Int64(value)) : String(value)
     }
 
@@ -438,7 +440,7 @@ struct LocalResponse {
 extension StatusReport {
     /// Tokenmeter's version. The Mac app reads it from its Info.plist, which build-library-app.sh writes; the
     /// Linux service has no Info.plist, so it uses `releaseVersion`. Keep that in step with the build scripts.
-    static let releaseVersion = "0.9.10"
+    static let releaseVersion = "0.9.11"
     static var appVersion: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? releaseVersion
     }

@@ -161,6 +161,31 @@ final class TargetStore {
         statuses = fresh
     }
 
+    /// The same two figures for the OpenTelemetry export (App/OTLP.swift).
+    func metrics() -> [Metric] {
+        func labels(_ target: ServiceTarget) -> [Metric.Label] {
+            [.init("target", target.id), .init("server", target.server), .init("model", target.model ?? ""), .init("figure", target.figure.rawValue)]
+        }
+        var left: [Metric.Point] = [], burn: [Metric.Point] = []
+        for target in targets {
+            guard let status = statuses[target.id] else { continue }
+            if let value = status.budgetLeft { left.append(Metric.Point(labels: labels(target), value: value)) }
+            for (window, value) in [("5m", status.burn5m), ("30m", status.burn30m), ("1h", status.burn1h), ("6h", status.burn6h)] {
+                if let value { burn.append(Metric.Point(labels: labels(target) + [.init("window", window)], value: value)) }
+            }
+        }
+        var found: [Metric] = []
+        if !left.isEmpty {
+            found.append(Metric(name: "tokenmeter_target_budget_remaining",
+                                help: "Share of the target's error budget left over its window (1 untouched, 0 spent).", points: left))
+        }
+        if !burn.isEmpty {
+            found.append(Metric(name: "tokenmeter_target_burn_rate",
+                                help: "How fast the target spends its budget: 1 spends it exactly by the window's end.", points: burn))
+        }
+        return found
+    }
+
     /// Prometheus lines for Grafana: the budget left and the burn rates of each target.
     func prometheus() -> String {
         let list = targets

@@ -861,6 +861,74 @@ struct HeartbeatSettings: View {
     }
 }
 
+/// Network › OpenTelemetry Export: the figures of `/metrics` sent to a collector of the user's own
+/// (App/OTLP.swift). The service keeps the settings and does the sending (`GET` and `POST /otlp`).
+struct OTLPSettings: View {
+    @State private var answer: OTLPAnswer?
+    @State private var address = ""
+    @State private var headers = ""
+    @State private var problem: String?
+
+    private static let choices: [(seconds: Int, title: String)] = [(15, "15 seconds"), (30, "30 seconds"), (60, "Minute"), (300, "5 minutes")]
+
+    var body: some View {
+        let on = Binding<Bool>(get: { answer?.enabled ?? false }, set: { change(["enabled": $0]) })
+        let every = Binding<Int>(get: { answer?.seconds ?? OTLPExport.usualSeconds }, set: { change(["seconds": $0]) })
+        let names: [String] = answer?.headerNames ?? []
+        let hint: String = names.isEmpty ? "x-honeycomb-team: your-key" : "Saved: " + names.joined(separator: ", ")
+        return Section {
+            Toggle("Send Metrics to a Collector", isOn: on).disabled((answer?.endpoint ?? "").isEmpty)
+            TextField("Collector", text: $address, prompt: Text("http://localhost:4318"))
+                .onSubmit { change(["endpoint": address.trimmingCharacters(in: .whitespacesAndNewlines)]) }
+            SecureField("Headers", text: $headers, prompt: Text(hint))
+                .onSubmit {
+                    guard !headers.isEmpty else { return }
+                    change(["headers": headers])
+                    headers = ""
+                }
+            Picker("Send Every", selection: every) {
+                ForEach(Self.choices, id: \.seconds) { choice in Text(choice.title).tag(choice.seconds) }
+            }
+            if !names.isEmpty {
+                Button("Forget Headers") { change(["headers": ""]) }
+            }
+            if let line = problem ?? answer?.status {
+                Text(line).font(.sized(.caption)).foregroundStyle(problem != nil || line.contains(": ") ? Color.red : Color.secondary)
+            }
+        } header: {
+            Text("OpenTelemetry Export")
+        } footer: {
+            Text("Sends the figures of `/metrics` to a collector of your own (an OpenTelemetry Collector or Grafana Alloy, and through it Grafana, Datadog or Honeycomb) as OTLP over HTTP with a JSON body, under the same names, so one Grafana board reads either. Counts, speeds and sizes only: never a prompt, a reply or a client's name. This Mac's name and the model names are sent. Off until you switch it on; each machine sends its own.")
+        }
+        .onAppear { load() }
+    }
+
+    private func change(_ fields: [String: Any]) {
+        guard let reply = ServiceLink.request("POST", "/otlp", json: fields) else {
+            problem = "The service didn't answer. Is it running?"
+            return
+        }
+        if reply.code == 200 {
+            problem = nil
+            answer = try? JSONDecoder().decode(OTLPAnswer.self, from: reply.body)
+        } else {
+            problem = String(decoding: reply.body, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        // What the first sending said shows a few seconds later.
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 7_000_000_000)
+            load()
+        }
+    }
+
+    private func load() {
+        guard let reply = ServiceLink.request("GET", "/otlp"), reply.code == 200,
+              let now = try? JSONDecoder().decode(OTLPAnswer.self, from: reply.body) else { return }
+        answer = now
+        if address.isEmpty { address = now.endpoint }
+    }
+}
+
 /// Network: the status endpoint and whether this Mac keeps to itself. Other machines and what they may read
 /// are on the Mesh page.
 struct MachineSettings: View {
@@ -898,6 +966,7 @@ struct MachineSettings: View {
                 // The background service answers other machines unless it was told not to; the switch shows that.
                 if ServiceLink.isClient, Prefs.defaults.object(forKey: StatusEndpoint.Key.network) == nil { statusNetwork = true }
             }
+            OTLPSettings().id("otlp")
             Section {
                 HStack {
                     Text("Adding machines, letting one in and what they may read are on the Mesh page now.")

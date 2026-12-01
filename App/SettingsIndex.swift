@@ -72,6 +72,7 @@ enum SettingsIndex {
         add("heartbeat", .alerts, "Heartbeat", "heartbeat healthchecks uptime kuma better stack dead man switch power lost machine down ping")
         add("everyMachine", .alerts, "Alerts on Other Machines", "other machines mesh every machine copy channels use these channels remote another machine alerts settings for")
         add("status", .machines, "Status Endpoint", "keep this machine to itself metrics prometheus json let other machines read address port network")
+        add("otlp", .machines, "OpenTelemetry Export", "otlp opentelemetry otel collector grafana alloy datadog honeycomb metrics export send push prometheus dashboard")
         add("machines", .machines, "Other Machines", "add machine fleet remote computer mesh page")
         add("proxy", .proxy, "Engine Proxy", "proxy clients docker vm port forward listen open to network inference model requests")
         add("mcpProxy", .proxy, "MCP Proxy", "proxy mcp server tool calls agent time wrap mcp-wrap local command")
