@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Tokenmeter's service as a Windows installer (MSI), built by Windows\package.ps1 with WiX Toolset 5:
+
+    powershell -ExecutionPolicy Bypass -File Windows\build.ps1 -Msi
+
+  It does what Windows\install.ps1 does, for this user only and without administrator rights: the service and
+  the libraries it needs go to %LOCALAPPDATA%\Tokenmeter, and install.ps1 (installed beside them) makes it start
+  at login and starts it. A newer version installs over an older one, and one installed by install.ps1 is taken
+  over. Uninstalling (Settings > Apps) stops it and removes the start at login; the usage history is kept.
+
+    msiexec /i Tokenmeter-<version>-windows-x64.msi                  install or update
+    msiexec /i Tokenmeter-<version>-windows-x64.msi LOCALONLY=1      other machines can't read it
+
+  package.ps1 passes the version (Version), the folder of files to install (Stage) and the list of them
+  (files.wxs, which it writes). Keep UpgradeCode as it is: it is how Windows knows a new MSI replaces the old.
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="Tokenmeter Service"
+           Manufacturer="Tokenmeter"
+           Version="$(Version)"
+           UpgradeCode="DF29D25D-41F5-44C5-AD95-5AAAEAC895DE"
+           Scope="perUser"
+           Language="1033">
+    <SummaryInformation Description="Tokenmeter's service: watches the inference servers on this PC for your mesh" />
+
+    <!-- The same version again is allowed too, so a rebuilt MSI can be reinstalled. -->
+    <MajorUpgrade AllowSameVersionUpgrades="yes"
+                  DowngradeErrorMessage="A newer Tokenmeter is already installed. Uninstall it first to go back to this one." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/tokenmeter1/Tokenmeter" />
+    <Property Id="ARPHELPLINK" Value="https://github.com/tokenmeter1/Tokenmeter/blob/main/docs/wiki/Windows.md" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+    <Property Id="ARPNOREPAIR" Value="1" />
+    <!-- msiexec ... LOCALONLY=1 keeps the service to this PC, as install.ps1 -LocalOnly does. -->
+    <Property Id="LOCALONLY" Secure="yes" />
+
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="INSTALLFOLDER" Name="Tokenmeter" />
+    </StandardDirectory>
+
+    <Feature Id="Service" Title="Tokenmeter's service" Level="1">
+      <ComponentGroupRef Id="ServiceFiles" />
+    </Feature>
+
+    <!--
+      install.ps1 -Msi does the parts Windows Installer has no element for, as the user, with no window:
+      stopping the running service, the scheduled task that starts it at login (or a Startup shortcut where
+      Windows won't let the account make a task), and starting it. A failure there doesn't undo the install;
+      it is in the installer's log (msiexec /l*v log.txt).
+    -->
+    <SetProperty Id="TmLocalOnly" Value="-LocalOnly" Condition="LOCALONLY" After="CostFinalize" Sequence="execute" />
+
+    <!-- Before files are replaced or removed: the running service would hold them. (No braces in these
+         values: Windows Installer reads {...} as a group of its own.) -->
+    <SetProperty Id="TmStop" Before="TmStop" Sequence="execute"
+                 Value="&quot;[SystemFolder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command &quot;Get-Process -Name tokenmeter -ErrorAction SilentlyContinue | Where-Object Path -eq '[INSTALLFOLDER]tokenmeter.exe' | Stop-Process -Force; Start-Sleep -Milliseconds 500&quot;" />
+    <CustomAction Id="TmStop" BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)" DllEntry="WixQuietExec"
+                  Execute="deferred" Impersonate="yes" Return="ignore" />
+
+    <!-- Uninstalled for good (not replaced by a newer version): no more start at login. -->
+    <SetProperty Id="TmUnregister" Before="TmUnregister" Sequence="execute"
+                 Value="&quot;[SystemFolder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;[INSTALLFOLDER]install.ps1&quot; -Msi -Uninstall" />
+    <CustomAction Id="TmUnregister" BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)" DllEntry="WixQuietExec"
+                  Execute="deferred" Impersonate="yes" Return="ignore" />
+
+    <!-- Installed or updated: start at login, and start it now. -->
+    <SetProperty Id="TmRegister" Before="TmRegister" Sequence="execute"
+                 Value="&quot;[SystemFolder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;[INSTALLFOLDER]install.ps1&quot; -Msi [TmLocalOnly]" />
+    <CustomAction Id="TmRegister" BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)" DllEntry="WixQuietExec"
+                  Execute="deferred" Impersonate="yes" Return="ignore" />
+
+    <InstallExecuteSequence>
+      <Custom Action="TmStop" Before="RemoveFiles" />
+      <Custom Action="TmUnregister" After="TmStop" Condition="REMOVE~=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+      <Custom Action="TmRegister" After="InstallFiles" Condition="NOT REMOVE~=&quot;ALL&quot;" />
+    </InstallExecuteSequence>
+  </Package>
+</Wix>
