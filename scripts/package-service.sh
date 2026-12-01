@@ -32,7 +32,7 @@ binary=${TOKENMETER_BINARY:-}
 if [ -z "$binary" ]; then
   if [ "$os" = linux ]; then
     # Swift's runtime is linked in, so the machine it runs on needs no Swift.
-    swift build -c release --static-swift-stdlib
+    swift build -c release --static-swift-stdlib ${SWIFT_BUILD_FLAGS:-}
   else
     swift build -c release --product tokenmeter
   fi
