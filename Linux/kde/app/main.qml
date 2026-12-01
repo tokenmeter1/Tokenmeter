@@ -201,6 +201,7 @@ ApplicationWindow {
             current = "agents"; agentsSlot.active = true
             Qt.callLater(function () { agentsSlot.item.connectAgent(rest) })
             break
+        case "pin-strip": pinnedStrip.toggle(); break
         case "watch-live":
             current = "performance"; performanceSlot.active = true
             Qt.callLater(function () { performanceSlot.item.watchLive() })
@@ -277,6 +278,17 @@ ApplicationWindow {
         function onActionRequested(action) { window.perform(action) }
     }
 
+    // The pinned strip (speed, queue, GPU, power above the other windows): the command palette shows and hides it,
+    // `--strip` opens it with the window (for pictures and the checks), and it comes back if it was left showing.
+    PinnedStrip {
+        id: pinnedStrip
+        backend: window.service
+        onOpenRequested: { window.show(); window.raise(); window.requestActivate() }
+        Component.onCompleted: {
+            if (Qt.application.arguments.indexOf("--strip") >= 0) show_()
+            else if (Qt.application.arguments.indexOf("--mock") < 0) restore()
+        }
+    }
     CommandPalette {
         id: commandPalette
         parent: Overlay.overlay

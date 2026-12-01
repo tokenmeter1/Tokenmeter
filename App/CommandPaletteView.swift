@@ -32,6 +32,8 @@ extension AppStore {
             page = .agents
         case "add-engine":
             EngineConfigStore.shared.editing = .init(original: nil)
+        case "pin-strip":
+            PinnedStrip.shared.toggle()
         case "watch-live":
             LiveWatch.shared.set(on: true)
             page = .performance
