@@ -101,8 +101,11 @@ curl -sf "$ada/xray/tools?days=1" | field '[(t["name"], t["server"], t["calls"],
 # The Agents Live card: the call ended, seen by the reporter and both proxies, shown once.
 curl -sf "$ada/agents/live" | field '[(i["name"], i["server"]) for i in d["recent"] if i["kind"] == "tool"]' | grep -q "^\[('find', 'search')\]$" \
     || fail "the live feed: $(curl -sf "$ada/agents/live")"
-# The proxies' lines make no session of their own.
-curl -sf "$ada/xray?days=1" | field 'sorted(s["source"] for s in d["sessions"])' | grep -q "^\['agent'\]$" || fail "the proxy's call made a session of its own"
+# The proxies' lines make no session of their own. (A server that happens to run on this machine, such as another
+# test's stand-in, shows as a "quiet" session of its own, which is none of the proxies' doing.)
+sources='sorted((s["source"], s["name"]) for s in d["sessions"] if s["source"] != "quiet")'
+curl -sf "$ada/xray?days=1" | field "$sources" | grep -q "^\[('agent', 'test-agent')\]$" \
+    || fail "the proxy's call made a session of its own: $(curl -sf "$ada/xray?days=1" | field "$sources")"
 
 # The Agents page and `tokenmeter tools`: the server's calls split call by call, not as averages.
 until_is $ada/tools '[(s["name"], s["kind"], s["machine"], (s.get("pairs") or {}).get("calls")) for s in d["servers"]]' "[('search', 'member', 'bo', 1)]" "the paired call isn't on search's row"
