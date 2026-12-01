@@ -485,7 +485,11 @@ enum HTTPFetch {
 
     static func data(for request: URLRequest) async throws -> (Data, URLResponse) {
         let started = Date()
-        #if canImport(FoundationNetworking)
+        #if os(Linux)
+        // URLSession on Linux keeps waking while it waits for the answer; libcurl itself sleeps (Linux/CurlFetch.swift).
+        let answer = CurlFetch.available ? try await CurlFetch.data(for: request)
+            : try await Task.detached { try await session.data(for: request) }.value
+        #elseif canImport(FoundationNetworking)
         let answer = try await Task.detached { try await session.data(for: request) }.value
         #else
         let answer = try await session.data(for: request)
