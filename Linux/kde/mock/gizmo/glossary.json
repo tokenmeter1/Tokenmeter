@@ -350,6 +350,13 @@
     "what" : "How long each server was online and busy, and its energy."
   },
   {
+    "id" : "performance.reliability",
+    "keywords" : "reliability finish reason cut off aborted failed length",
+    "page" : "performance",
+    "title" : "Reliability",
+    "what" : "How requests ended: finished on their own, cut off at the length limit, aborted or failed."
+  },
+  {
     "id" : "performance.grades",
     "keywords" : "measured timed averaged inferred grade",
     "page" : "performance",

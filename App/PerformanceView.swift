@@ -67,6 +67,7 @@ struct PerformanceView: View {
                     HistoryCards(scope: scope, server: shown.isEmpty ? nil : shown)
                 }
                 if !analysis.servers.isEmpty { serversCard(analysis).card().gizmoFigure("performance.servers") }
+                if analysis.reliability.requests > 0 { ReliabilityCard(ended: analysis.reliability).card().gizmoFigure("performance.reliability") }
                 if let streams = analysis.streams { StreamsCard(streams: streams).card() }
                 if analysis.coverage.total > 0 { EvidenceCard(coverage: analysis.coverage).card().gizmoFigure("performance.grades") }
             }
@@ -296,6 +297,81 @@ struct EvidenceCard: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// How requests ended in the range: finished on their own, cut off at the length limit, aborted or failed, as one
+/// bar, by day, by model and by who asked (see `Reliability`). Requests with no finish reason are left out of the
+/// shares, and the first line says how many are covered.
+private struct ReliabilityCard: View {
+    let ended: Reliability
+
+    private static let kinds: [(name: String, color: Color, count: (Endings) -> Int)] = [
+        ("Finished", Tone.green, { $0.finished }),
+        ("Cut off at the length limit", Tone.amber, { $0.cut }),
+        ("Aborted", Tone.grey, { $0.aborted }),
+        ("Failed", Tone.red, { $0.failed }),
+    ]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Label("Reliability", systemImage: "checkmark.seal").font(.sized(.headline))
+            Text(ended.said).fixedSize(horizontal: false, vertical: true)
+            if ended.all.known > 0 {
+                GeometryReader { space in
+                    HStack(spacing: 0) {
+                        ForEach(Self.kinds, id: \.name) { kind in
+                            kind.color.frame(width: space.size.width * CGFloat(kind.count(ended.all)) / CGFloat(ended.all.known))
+                        }
+                    }
+                }
+                .frame(height: 10).clipShape(Capsule())
+                .said("How requests ended", ended.said)
+                HStack(spacing: 16) {
+                    ForEach(Self.kinds, id: \.name) { kind in
+                        HStack(spacing: 6) {
+                            Circle().fill(kind.color).frame(width: 8, height: 8)
+                            Text("\(kind.name) \(kind.count(ended.all).formatted())").font(.sized(.caption)).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                if ended.days.count > 1 {
+                    Text("Not Finished by Day (%)").font(.sized(.caption)).foregroundStyle(.secondary)
+                    Chart(ended.days) { day in
+                        BarMark(x: .value("Day", String(day.id.dropFirst(5))), y: .value("Not finished", (day.endings.share ?? 0) * 100))
+                            .foregroundStyle(Tone.amber)
+                    }
+                    .frame(height: 130)
+                    .said("Share of answers that didn't finish on their own, by day, in percent",
+                          ended.days.map { "\($0.id): \(Endings.percent($0.endings.share ?? 0))" }.joined(separator: ", "))
+                }
+                table("Model", ended.models)
+                if ended.clients.count > 1 || ended.clients.first?.id != DayUsage.unidentified { table("Client", ended.clients) }
+            }
+            Text("From the finish reason each saved request carries, where its engine, the Engine Proxy or a coding agent gave one. Insights notices when a model's share rises above its own normal.")
+                .font(.sized(.caption)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func table(_ first: String, _ rows: [Reliability.Named]) -> some View {
+        Grid(alignment: .trailing, horizontalSpacing: 18, verticalSpacing: 8) {
+            GridRow {
+                Text(first).gridColumnAlignment(.leading)
+                Text("Known"); Text("Finished"); Text("Cut Off"); Text("Aborted"); Text("Failed"); Text("Not Finished")
+            }.foregroundStyle(.secondary)
+            ForEach(rows.prefix(10)) { row in
+                GridRow {
+                    Text(row.id).lineLimit(1).truncationMode(.middle).frame(maxWidth: 260, alignment: .leading)
+                    Text(row.endings.known.formatted())
+                    Text(row.endings.finished.formatted())
+                    Text(row.endings.cut.formatted()).foregroundStyle(row.endings.cut > 0 ? Tone.amber : Color.primary)
+                    Text(row.endings.aborted.formatted()).foregroundStyle(row.endings.aborted > 0 ? Tone.amber : Color.primary)
+                    Text(row.endings.failed.formatted()).foregroundStyle(row.endings.failed > 0 ? Tone.red : Color.primary)
+                    Text(Endings.percent(row.endings.share ?? 0)).fontWeight(.semibold)
+                }
+            }
+        }.font(.sized(.callout).monospacedDigit())
     }
 }
 

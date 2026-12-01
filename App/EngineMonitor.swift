@@ -22,9 +22,10 @@ final class EngineMonitor: ObservableObject {
     /// llama.cpp's /props and /slots too. Adamant answers exactly like Basalt and comes first; the two split servers on
     /// this machine by their GPUs (see `AdamantEngine`). TensorRT-LLM comes before vLLM so vLLM never reads its /metrics,
     /// which hands each reader the engine steps since the last read and so would leave TensorRT-LLM's own read empty.
+    /// `OpenAIEngine` (any other OpenAI-compatible server) looks for nothing on this machine: it reads only what was added.
     /// Kapitsa, oMLX, MTPLX and Splash run on Apple silicon only: off a Mac they find nothing locally and read the
     /// Macs added as engines. `KapitsaRemoteEngine` reads Kapitsa servers on other machines, and has no local ports.
-    private let http: [HTTPEngine] = [MTPLXEngine(), SplashEngine(), TensorRTEngine(), VLLMEngine(), SGLangEngine(), LemonadeEngine(), NinferEngine(), AdamantEngine(), BasaltEngine(), StrataEngine(), LlamaCppEngine(), LMStudioEngine(), OllamaEngine(), LiteLLMEngine(),
+    private let http: [HTTPEngine] = [MTPLXEngine(), SplashEngine(), TensorRTEngine(), VLLMEngine(), SGLangEngine(), LemonadeEngine(), NinferEngine(), AdamantEngine(), BasaltEngine(), StrataEngine(), LlamaCppEngine(), LMStudioEngine(), OllamaEngine(), LiteLLMEngine(), OpenAIEngine(),
                                       KapitsaRemoteEngine()]
 
     init() { engines = [kapitsa, omlx] + http }

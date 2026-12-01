@@ -309,6 +309,17 @@ struct EngineCapabilities: Equatable {
             table.context = .reported("LiteLLM /v1/model/info")
             table.cache = .needs(hint: metrics, source: "LiteLLM /metrics (cached prompt tokens the provider reports)")
             table.perRequest = .needs(hint: "Connect LiteLLM to its database and it lists each request.", source: "LiteLLM /spend/logs")
+        case .openai:
+            let metrics = "Only a server with a Prometheus /metrics page Tokenmeter can read (TGI's, vLLM's or llama.cpp's series), or KoboldCpp, reports this. For any other, send requests through Tokenmeter's Engine Proxy."
+            let source = "the server's /metrics, or KoboldCpp's /api/extra/perf"
+            table.active = .needs(hint: metrics, source: source)
+            table.desks = .never("An OpenAI-compatible server doesn't say how many requests it serves at once.")
+            table.waiting = .needs(hint: metrics, source: source)
+            table.throughput = .needs(hint: metrics, source: "the server's token totals between two readings")
+            table.served = .needs(hint: metrics, source: source)
+            table.memory = .never("An OpenAI-compatible server doesn't report the model's memory.")
+            table.context = .never("An OpenAI-compatible server doesn't report how full the context is.")
+            table.cache = .never("An OpenAI-compatible server doesn't report its prompt cache. " + EngineCapabilities.proxyHint)
         case .strata, .basalt, .adamant:
             let name = kind.displayName
             table.active = .reported("\(name) /metrics")

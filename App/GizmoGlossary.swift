@@ -103,6 +103,7 @@ enum GizmoGlossary {
         add("performance.models", "Models Compared", "Each model's speeds, first token, cache and energy, with how often it was slow.", "model table speeds slow")
         add("performance.clients", "By Client", "Each app or agent: how big its prompts are and how fast its answers come.", "client table agent")
         add("performance.servers", "Server Activity", "How long each server was online and busy, and its energy.", "server busy online share")
+        add("performance.reliability", "Reliability", "How requests ended: finished on their own, cut off at the length limit, aborted or failed.", "reliability finish reason cut off aborted failed length")
         add("performance.grades", "How These Timings Were Measured", "Measured by the engine, timed from outside, averaged from totals, inferred, or unknown.", "measured timed averaged inferred grade")
         // Sessions
         add("sessions.list", "Recent Sessions", "Your coding agents' sittings: one per agent and project, split into tasks.", "sessions agents list")

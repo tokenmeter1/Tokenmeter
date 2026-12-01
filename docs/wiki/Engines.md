@@ -20,6 +20,7 @@
 | [Basalt](https://github.com/jesdga95/basalt) (`basalt serve`) | Linux: each running Basalt server on whatever port it uses, with the API key from its command line; also 8080 | 8080 | yes (NVIDIA Blackwell GPU); Mac watches it over the network |
 | [Adamant](https://github.com/nixcat-dev/adamant) (`bin/basalt serve` from an Adamant checkout) | Linux: each running server run from a folder named `adamant`, and any Basalt-style server (including on 8080) whose GPUs are NVIDIA Ada or Ampere | 8080 | yes (NVIDIA RTX 40 or 30-series); Mac watches it over the network |
 | [Strata](https://github.com/Niko1221/Strata) (`strata serve`, the Strata app) | 8095 and 8080 (with `STRATA_API_KEY`); on Linux also each running Strata server on whatever port it uses, with its API key | 8095 | yes |
+| Other (OpenAI-compatible): [mlx-lm](https://github.com/ml-explore/mlx-lm), [TabbyAPI](https://github.com/theroyallab/tabbyAPI), [KoboldCpp](https://github.com/LostRuins/koboldcpp), [llama-swap](https://github.com/mostlygeek/llama-swap), Jan, text-generation-webui, LocalAI, Hugging Face TGI and any other server with `/v1/models` | never looked for: add it by hand (every engine answers `/v1/models`, so a search would find the named ones twice) | 8080 | yes |
 
 Servers on their usual ports are found by themselves, however you started them. Nothing to configure.
 
@@ -96,6 +97,8 @@ When Tokenmeter wasn't running on your machine for a while (the machine was off,
 - **Ollama:** `GET /api/ps`, `GET /api/version`: models in memory, size, context and GPU share. No live speed or token counts either; use [the Engine Proxy](Proxy-Mode.md).
 
 Every finished request is kept as one row (time, server, model, client, token counts and timings, never the text) for 90 days (Settings › General › Storage changes that), in `~/Library/Application Support/Tokenmeter` on the Mac and `~/.local/share/Tokenmeter` on Linux. Since 0.9.0 the rows are in the database `tokenmeter.db` there, with the agents' replies; before, they were lines in `requests.jsonl`. See [Where the history is kept](Troubleshooting.md#where-the-history-is-kept).
+
+- **Other (OpenAI-compatible)** (since 0.9.9): for a server Tokenmeter doesn't know by name. `GET /v1/models` (with the API key when one is set) gives the models it offers: one model names the card, several are counted, since a list says what a server can load and not what it holds. When the server has a Prometheus page at `GET /metrics` with series Tokenmeter knows (TGI's `tgi_`, vLLM's `vllm:` or llama.cpp's `llamacpp:`), requests running and waiting, finished requests and token totals come from it, and with them live speed and Usage; a server without such a page is asked again only every five minutes. KoboldCpp is also asked `GET /api/extra/perf` (finished requests, the queue, whether it is writing, the last request's speed, uptime) and TabbyAPI `GET /v1/model` (the loaded model and its context). Nothing is ever sent that asks a model to work. What the server doesn't report the card says plainly: send requests through the Engine Proxy and Tokenmeter times and counts them from outside.
 
 ## Writing support for a new engine
 

@@ -14,7 +14,7 @@ Tokenmeter can send a notification when something goes wrong. Alerts are off unt
 | A machine runs hot or throttles | Warning | This computer or another one under Machines reaches 95 °C (CPU) or 90 °C (GPU), or slows down to cool off. Said again once it has cooled by 10 °C |
 | A machine's disk is nearly full | Warning | Less than 5% or 10 GB is free where the home folder is |
 | Another machine stops answering | Critical | A machine of the mesh, or one added on the Mesh page, that was answering hasn't for half a minute |
-| Insights finds something high priority | Warning | A new [finding](Features.md#insights) of high priority opens, once per finding (at Aggressive sensitivity, the worth-knowing ones too) |
+| Insights finds something high priority | Warning | A new [finding](Features.md#insights) of high priority opens, once per finding (at Aggressive sensitivity, the worth-knowing ones too). Since 0.9.9 that includes a model whose requests end badly: a quarter or more of its recent ones cut off, aborted or failed, well above its normal |
 | A target burns its budget | Critical or Warning | A [target](Targets.md) burns fast (Critical), steadily or has used its budget up (Warning). Each target can be told not to alert |
 | Spending jumps | Warning, or Critical at a cap | A key's hour runs 3× its usual and $1 above it, a new key spends over $5 in its first hour, or a key reaches 80% (Warning) or 100% (Critical) of its daily cap. See [Spend](Spend.md); `tokenmeter spend rules --alert off` stops them |
 | A forecast says something will run out | Info | A memory or queue forecast is made, only for a kind that has been scored at least 3 times and held at least 60% of them. It says it is a prediction |

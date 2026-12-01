@@ -333,6 +333,10 @@ jobs:
         # Cards of the machine, a stand-in server, the Machine Room and the speed: nothing private on any of them,
         # boxes ticked and unticked, a viewer locked to the strict defaults.
         run: sh Linux/tests/share.sh .build/release/tokenmeter
+      - name: Other (OpenAI-compatible) engines
+        # Stand-in servers that only list models, one with TGI's metrics, a KoboldCpp, a TabbyAPI and one behind a key:
+        # what each card shows, and that nothing is asked that makes a model work.
+        run: sh Linux/tests/other-engine.sh .build/release/tokenmeter
       - name: The idle service stays within its budget
         # Processor time, wake-ups, open files and memory of a service with nothing to watch, over a minute.
         # The stand-in engines of the steps above are stopped first: with them it has work to do.

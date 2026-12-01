@@ -163,7 +163,7 @@ enum Confidence {
     /// speed the engine reports.
     private static func countsBetweenReadings(_ kind: EngineKind, _ figure: ServerFigure) -> Bool {
         switch kind {
-        case .splash, .ninfer, .vllm, .litellm: return true
+        case .splash, .ninfer, .vllm, .litellm, .openai: return true
         case .lemonade: return figure == .promptTPS
         default: return false
         }
@@ -209,6 +209,8 @@ enum Confidence {
         case .omlx: return .reported("oMLX's usage history")
         case .lmstudio, .ollama, .llamacpp:
             return .never("\(kind.displayName) doesn't time the first token. " + EngineCapabilities.proxyHint)
+        case .openai:
+            return .never("An OpenAI-compatible server rarely times the first token. " + EngineCapabilities.proxyHint)
         }
     }
 
