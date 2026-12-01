@@ -504,6 +504,8 @@ enum Insights {
     /// Compares the engines and machines with the last reading and keeps what changed.
     func observe(now: Date = Date()) {
         let servers = EngineMonitor.shared.servers.map(StatusReport.server)
+        // The same look feeds "Will it fit?": what each loaded model holds in memory (App/ModelsPage.swift).
+        ModelFootprintStore.shared.note(servers, now: now)
         let peers = FleetStore.shared.peers.map { ChangeWatch.Peer(address: $0.address, name: $0.report?.host ?? $0.address,
                                                                     online: $0.isOnline, problem: $0.problem) }
         let known = watch.seeded ? [] : RequestLogStore.shared.models()

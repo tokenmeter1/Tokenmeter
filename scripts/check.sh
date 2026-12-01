@@ -29,7 +29,7 @@ project_dir=$(cd "$(dirname "$0")/.." && pwd)
 cd "$project_dir"
 
 # The service tests, in the workflow's order. `machines` reads a service this script starts for it.
-service_tests="gpu machines mesh viewer phone-alerts alerts alert-channels alerts-remote targets-remote targets spend drills gizmo-guide tools mcp-proxy wait history-line history-store storage wire stream workload share bench other-engine"
+service_tests="gpu machines mesh viewer phone-alerts alerts alert-channels alerts-remote targets-remote targets spend drills gizmo-guide tools mcp-proxy wait history-line history-store storage wire stream workload share bench other-engine models"
 quick_tests="wire storage history-store mesh"
 extra_tests="idle-budget drill-screens gizmo-screens"
 

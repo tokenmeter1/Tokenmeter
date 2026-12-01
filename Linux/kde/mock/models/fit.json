@@ -1,0 +1,29 @@
+{
+ "model": "Qwen3-Coder-30B-A3B-8bit",
+ "seenContexts": [
+  32768,
+  65536
+ ],
+ "fits": [
+  {
+   "machineID": "here",
+   "machine": "studio",
+   "verdict": "fits",
+   "needGB": 38.6,
+   "roomGB": 128.0,
+   "roomName": "memory",
+   "grade": "measured",
+   "basis": "It ran here at 65,536 tokens of context and took 38.6 GB."
+  },
+  {
+   "machineID": "m-tower",
+   "machine": "tower",
+   "verdict": "tight",
+   "needGB": 21.9,
+   "roomGB": 24.0,
+   "roomName": "graphics memory",
+   "grade": "measured",
+   "basis": "It ran here at 32,768 tokens of context and took 21.9 GB."
+  }
+ ]
+}

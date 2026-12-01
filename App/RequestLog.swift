@@ -345,6 +345,27 @@ final class RequestLogStore: ObservableObject {
         return found
     }
 
+    private var lastCounted: (at: Date, until: Double, models: [String: Double])?
+
+    /// When each model last finished a request, over everything kept. The part in the database is asked again
+    /// every five minutes at most.
+    func lastByModel(now: Date = Date()) -> [String: Double] {
+        var found: [String: Double] = [:]
+        if windowStart > 0, let database = Database.shared {
+            if lastCounted.map({ abs(now.timeIntervalSince($0.at)) > 300 || $0.until != windowStart }) ?? true {
+                let until = windowStart
+                var models: [String: Double] = [:]
+                database.read {
+                    $0.each("SELECT m, MAX(t) FROM requests WHERE t < ? GROUP BY m", { $0.bind(1, until) }) { models[$0.text(0)] = $0.double(1) }
+                }
+                lastCounted = (now, until, models)
+            }
+            found = lastCounted?.models ?? [:]
+        }
+        for row in rows { found[row.model] = max(found[row.model] ?? 0, row.time) }
+        return found
+    }
+
     /// Every model a kept request names.
     func models() -> [String] {
         var found = Set(rows.map(\.model))

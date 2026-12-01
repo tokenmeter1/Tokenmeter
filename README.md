@@ -71,6 +71,12 @@ First token and writing speed per model, speed over time, and before and after a
 
 ![Performance over time](docs/images/linux-performance-history.png)
 
+### Models
+
+One row per model across every machine, the model files each machine keeps on disk (and how many gigabytes nothing has asked for in a month), and **Will it fit?**: whether a model would fit on each machine at a context size, from the memory it was seen to take, before you load it there.
+
+![Models](docs/images/linux-models.png)
+
 ### Sessions
 
 A coding agent's session as a story: model time, tool time, waiting for you, and each task's energy. **Where the Wait Went** tells each slow task in one sentence (the model, the tool's server, the way there and back, or a part nothing saw) with the evidence one click away, from the agent's reporter and the MCP Proxies on both machines. Under it, each task's **receipt**: turns, retries and the time failed attempts cost, work that ran alongside other work (counted once), tokens read and written and what tool answers added to the context, the bytes the MCP Proxy saw, and energy named by what the machine's meter covers (a Mac's chip, or CPU packages and GPU cards on Linux), never "the whole machine". **Where the Tokens Went** follows each task's tokens from what went in (the context it started with, your ask, earlier turns, tool answers) through how they were read (from the cache, read new, or read again because the cache was lost, with the seconds it cost) to what came out (thinking, answer, tool calls) and what was thrown away.

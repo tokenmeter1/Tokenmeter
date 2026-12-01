@@ -190,6 +190,18 @@ How fast your models answer, from every request Tokenmeter has seen finish. Spee
 
 Kapitsa and MTPLX report each request, so their figures are exact. Other engines report totals, so requests that finish within the same few seconds are timed together.
 
+## Models
+
+![Models](../images/linux-models.png)
+
+Since 0.9.10, a page about the models themselves rather than the servers they run on.
+
+- **Models:** one row for each model that answered a request in the range, over every machine that shares its history: requests, typical writing speed and time to first token, how much of its prompts the cache held, tokens per watt-hour, the share of its requests that didn't finish on their own (amber from one in ten), when it last ran and on which machines.
+- **Will it fit?** Pick a model and, if you like, a context size, and each machine of the [mesh](Mesh.md) answers **Fits**, **Tight** (over nine tenths of its memory) or **Won't fit**, with the figure and what it rests on. *Measured here* means the model ran on that machine and this is the most memory its server reported. *Worked out* means it comes from what the model took on another machine, or at another context size (the part above the file's size is scaled to the context asked for). *Rough estimate* means the model never ran anywhere, and the figure is its file's size plus a tenth. On a machine whose graphics card has its own memory the model is held against that; elsewhere against the machine's memory. Nothing is loaded to find out.
+- **Model files:** for each machine, what Ollama, LM Studio, the Hugging Face cache and llama.cpp keep on disk: the model, who keeps it, its size, when it was downloaded and when a request last named a model it matches. A file with no request in 30 days is marked amber, and the card's corner adds those up ("59.6 GB not used in 30 days"). Tokenmeter lists the folders and reads sizes (and Ollama's small manifest files); it opens no model file and never deletes one. Folders moved with `OLLAMA_MODELS`, `HF_HOME`, `HF_HUB_CACHE` or `LLAMA_CACHE` are followed when the service runs with those variables set.
+
+The memory a model takes is noted from each server's own report every half minute while the model is loaded (the most seen for each model, engine and context size), and kept in the history database. A server that holds several models at once says nothing about one of them and is left out. Another machine's files and memory are read through the mesh, and it needs Tokenmeter 0.9.10 or later to answer.
+
 ## Sessions
 
 ![Sessions on Linux](../images/linux-sessions.png)
