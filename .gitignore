@@ -34,7 +34,12 @@ vendor/
 .build/
 Linux/kde/plasmoid/contents/ui/shared/
 .build-arm64/
+# What scripts/check.sh builds and reports
+.build-check/
 
 # The Android app's build and its signing key's settings (Android/build.sh)
 Android/Tokenmeter.apk
 Android/keystore.properties
+
+# What scripts/test.sh and build-library-app.sh --fast keep between builds
+/build/

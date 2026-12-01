@@ -23,6 +23,7 @@ Needs Xcode 26 or later.
 
 ```sh
 ./build-library-app.sh     # builds Tokenmeter.app
+./build-library-app.sh --fast    # for checking a change: not optimised, only changed files compiled again
 scripts/package.sh         # makes dist/Tokenmeter-<version>.dmg
 pkill -x Tokenmeter        # quit a running copy before opening a new build
 ```
@@ -82,8 +83,30 @@ QML_XHR_ALLOW_FILE_READ=1 qml6 app/main.qml -- --mock "file://$PWD/mock" --page 
 ## Tests
 
 ```sh
-scripts/test.sh      # builds the parsers and rules with the checks in Tests/ and runs them
+scripts/test.sh      # on a Mac: builds the parsers and rules with the checks in Tests/ and runs them
+scripts/test-linux.sh    # the same on Linux, with the service's files
+scripts/check.sh     # everything the build workflow checks on Linux, in a container
 ```
+
+### Before a merge: `scripts/check.sh`
+
+`scripts/check.sh` runs on your own machine what the build workflow runs on GitHub's, so a pull request can be checked while GitHub Actions is off. It works in a container (Docker or Podman, on Linux or a Mac), so it needs no Swift here, uses none of this machine's ports and leaves a Tokenmeter that runs here alone. The first run builds the container's image, a few minutes; if Docker Hub refuses, name a mirror: `CHECK_BASE=mirror.gcr.io/library/swift:6.2-noble scripts/check.sh`. The service is built into a volume named `tokenmeter-check-build`, so later runs compile only what changed; `docker volume rm tokenmeter-check-build` starts it over.
+
+```sh
+scripts/check.sh                  # everything below but the slow extras
+scripts/check.sh --quick          # syntax, embedded files, Tests/, the build and four service tests
+scripts/check.sh --only wire,mesh # only these service tests (the build still runs)
+scripts/check.sh --all            # also the idle budget (wants a quiet machine) and the KDE app's drills and Gizmo
+scripts/check.sh --list           # the names --only takes
+```
+
+In order: every Swift file is parsed, the Mac-only ones too, which catches a missing bracket in a view before it reaches a Mac; the embedded files (agent reporters, web dashboard, drills) are compared with their sources; the agents' own tests; the checks in `Tests/`; the service built as a release ships it; every script in `Linux/tests` against that build; and the KDE app's pages standing still. It ends with one line per step and writes the same to `.build-check/report.txt`, which goes into the pull request. Each step's output is in `.build-check/logs/`.
+
+It does not compile the Mac app (that needs a Mac: `./build-library-app.sh --fast`), build the Flatpak or the Android app, or walk the web dashboard in a browser.
+
+### A faster Mac build for checking
+
+`./build-library-app.sh` compiles every file of `App/` together, optimised, which is what a release needs and takes minutes. `./build-library-app.sh --fast` is for seeing whether a change compiles and how it looks: nothing is optimised, each file is compiled by itself on every core, and the objects are kept in `build/fast`, so the next `--fast` build compiles only the files that changed and the ones that use what changed in them. The service inside is the package's debug build, which is kept the same way. The app it makes runs but is slower than the real one, so build without `--fast` for the app you use and for anything you measure.
 
 CI (`.github/workflows/build.yml`) compiles the Mac app, runs the tests, builds the Linux download and Flatpak, and runs the service against a stand-in llama.cpp server (`Linux/tests/fake_llama.py`). `Linux/tests/gpu.sh` checks the GPU readings against made-up computers (including a DGX Spark's GB10, whose memory is shared), and `Linux/tests/fake_spark_engines.py` stands in for SGLang and TensorRT-LLM. `Linux/tests/machines.sh` checks sharing the endpoint and watching another machine, with a second service standing in for it; it runs by hand against a service on port 7733 too. `Linux/tests/history-store.sh` starts a service on a month of history as versions before 0.9.0 kept it and checks the move into the database, the same answers after a restart, and that a later version's database is refused. `Linux/tests/wire.sh` checks the local server itself: answers compressed for readers that take gzip, many questions on one connection, a quiet connection closed after 20 s, the dashboard's files kept by their tag, and the service still answering with more connections open than it keeps. `Linux/tests/storage.sh` checks Settings' Storage card and `tokenmeter storage` the same way: every kind with its size and days, the days kept changed, the exports, and the whole history copied and taken by a second, empty home. `Linux/tests/idle-frames.sh` opens the KDE app's pages with sample data on a display of its own (Xvfb) and fails when a page that stands still keeps drawing frames. `Linux/tests/history-line.sh` fills two weeks of agent reports and fails when `/status` waits a second while the Sessions answers are worked out (since 0.8.102 they are worked out on a line of their own, `HistoryWork`, from what the main line hands over; anything they must ask the main line goes through `HistoryWork.onMain`). `Linux/tests/idle-budget.sh` runs a service with nothing to watch for a minute and fails when it goes over its budget of processor time, wake-ups, open files or memory, so a leak fails there before a release.
 

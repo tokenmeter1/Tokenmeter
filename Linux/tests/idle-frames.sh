@@ -13,7 +13,7 @@ kde=$(realpath "${1:-$(dirname "$0")/../kde}")
 work=$(mktemp -d)
 app=
 display=
-trap '[ -n "$app" ] && kill $app 2>/dev/null; [ -n "$display" ] && kill $display 2>/dev/null; wait 2>/dev/null; rm -rf "$work"' EXIT
+trap '[ -n "$app" ] && kill $app 2>/dev/null || true; [ -n "$display" ] && kill $display 2>/dev/null || true; wait 2>/dev/null || true; rm -rf "$work"' EXIT
 fail() { echo "FAILED: $1" >&2; exit 1; }
 
 qml=
@@ -34,6 +34,8 @@ frames() {
         QT_LOGGING_RULES="qt.scenegraph.time.renderloop.debug=true" \
         "$qml" "$kde/app/main.qml" -- --mock "file://$kde/mock" --page "$1" >"$log" 2>&1 &
     app=$!
+    # The first page opens slowly on a cold or busy machine: wait for its first frame, then let it settle.
+    for _ in $(seq 1 30); do grep -q "frame rendered in" "$log" 2>/dev/null && break; kill -0 $app 2>/dev/null || break; sleep 1; done
     sleep 8
     kill -0 $app 2>/dev/null || { cat "$log" >&2; fail "the app didn't open on $1"; }
     before=$(grep -c "frame rendered in" "$log" || true)
