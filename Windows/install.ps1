@@ -138,7 +138,9 @@ if (-not $NoIcon -and (Test-Path $tray)) {
         $link.WindowStyle = 7
         $link.Save()
         if ($Msi) {
-            Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = "`"$powershell`" $trayArguments"; CurrentDirectory = $folder } | Out-Null
+            # Opened by Explorer, as at login: it then belongs to the desktop (a process started through WMI, as
+            # the service is, can't show an icon) and holds none of the installer's handles.
+            Start-Process -FilePath (Join-Path $env:SystemRoot "explorer.exe") -ArgumentList "`"$trayShortcut`""
         } else {
             Start-Process -FilePath $powershell -ArgumentList $trayArguments -WorkingDirectory $folder -WindowStyle Hidden
         }
