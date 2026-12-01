@@ -107,7 +107,7 @@ struct Insight: Codable, Equatable, Identifiable {
     var id: String
     /// The rule and its subject ("slower|localhost:8080|qwen3"): the same each time it fires.
     var rule: String
-    /// "slower", "firstToken", "cache" or "queue".
+    /// "slower", "firstToken", "cache", "endings" or "queue".
     var kind: String
     /// "open", "resolved" or "normal" (the person said this is normal for it).
     var state: String
@@ -201,6 +201,7 @@ enum Insights {
             if let insight = slower(history, now, first, input) { found.append(insight) }
             if let insight = firstToken(history, now, first, input) { found.append(insight) }
             if let insight = cache(history, now, first, input) { found.append(insight) }
+            if let insight = endings(history, now, first, input) { found.append(insight) }
         }
         found += queuing(input)
         found += FootprintRules.insights(input.footprint, now: input.now)
@@ -338,6 +339,51 @@ enum Insights {
         return Insight(id: id, rule: id, kind: "cache", state: "open", priority: current.share < 0.05 ? 2 : 1,
                        title: "The prompt cache stopped helping",
                        summary: "\(percent(current.share)) of prompt tokens come from the cache now, against \(percent(before.share)) usually.",
+                       model: row.model, engine: row.engine, server: row.server, source: "anomaly",
+                       opened: now.first?.date ?? input.now, updated: input.now, resolved: nil, evidence: evidence)
+    }
+
+    /// More requests cut off, aborted or failed than this model's normal (see `Endings`). High priority from a
+    /// quarter of them, which is what the Insights alert speaks up for.
+    private static func endings(_ history: [LoggedRequest], _ now: [LoggedRequest], _ row: LoggedRequest, _ input: Input) -> Insight? {
+        var before = Endings(), current = Endings()
+        history.forEach { before.add($0) }
+        now.forEach { current.add($0) }
+        guard before.known >= input.sensitivity.historyRequests / 2, current.known >= 5, current.troubled >= 3,
+              let normal = before.share, let share = current.share else { return nil }
+        let id = self.id("endings", row)
+        // A share is already a fraction, so the gap is in points of it.
+        let rise = share - normal
+        guard rise >= max(0.05, gap(id, input)) else { return nil }
+        var evidence = InsightEvidence(asOf: now.last?.date ?? input.now)
+        evidence.observed = [InsightLine(label: "Requests now whose ending is known",
+                                         value: "\(current.known): \(current.finished) finished, \(current.cut) cut off at the length limit, \(current.aborted) aborted, \(current.failed) failed",
+                                         grade: .measured)]
+        evidence.calculated = [
+            InsightLine(label: "Share that didn't finish on their own, now", value: Endings.percent(share), grade: .calculated),
+            InsightLine(label: "Its normal share (\(before.known) requests, \(days(history)))", value: Endings.percent(normal), grade: .calculated),
+        ]
+        let changed = changes(now, row, input)
+        evidence.observed += changed.map(line)
+        let most = max(current.cut, current.aborted, current.failed)
+        let factor: String
+        if most == current.cut {
+            factor = "Answers reach the length limit (max_tokens) before the model is done: the limit is lower than before, or the answers are longer"
+            evidence.alternatives = ["A model that no longer stops by itself after a change of template or settings", "A client that asks for longer answers than before"]
+        } else if most == current.aborted {
+            factor = "The client gives up before the answer is complete: its own timeout, or someone stopping it"
+            evidence.alternatives = ["Answers that take longer than the client waits, on a slower or busier machine", "An agent that cancels requests it no longer needs"]
+        } else {
+            factor = "The engine answers with an error or runs out of time"
+            evidence.alternatives = ["Prompts longer than the context the model was loaded with", "The machine short of memory", "A restart while requests were running"]
+        }
+        evidence.inferred = [InsightLine(label: "Likely contributing factor", value: factor, grade: .inferred)]
+        if current.known < now.reduce(0, { $0 + max(1, $1.requests) }) {
+            evidence.missing = ["How the other requests ended: no finish reason was reported for them."]
+        }
+        return Insight(id: id, rule: id, kind: "endings", state: "open", priority: share >= 0.25 ? 2 : 1,
+                       title: "More requests end badly: \(Endings.percent(share))",
+                       summary: "\(current.troubled) of the last \(current.known) requests were cut off, aborted or failed, against \(Endings.percent(normal)) usually.",
                        model: row.model, engine: row.engine, server: row.server, source: "anomaly",
                        opened: now.first?.date ?? input.now, updated: input.now, resolved: nil, evidence: evidence)
     }

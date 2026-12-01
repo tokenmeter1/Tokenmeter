@@ -82,6 +82,8 @@ let sources = [
     "App/LMStudioEngine.swift",
     "App/LemonadeEngine.swift",
     "App/LiteLLMEngine.swift",
+    "App/Reliability.swift",
+    "App/OpenAIEngine.swift",
     "App/LlamaCppEngine.swift",
     "App/MachineReader.swift",
     "App/MacSensors.swift",

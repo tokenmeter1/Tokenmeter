@@ -674,6 +674,8 @@ struct RequestAnalysis {
     var all = Group(id: "All")
     /// How the answers that streamed through an Engine Proxy went; nil when none did.
     var streams: StreamSummary?
+    /// How the requests ended: on their own, cut off, aborted or failed.
+    var reliability = Reliability()
     var models: [Group] = []
     var clients: [Group] = []
     var trend: [TrendPoint] = []
@@ -715,6 +717,8 @@ struct RequestAnalysis {
         var dayOf: [String: (day: Date, model: String)] = [:]
         var buckets = RequestAnalysis.bucketEdges.enumerated().map { Bucket(id: $0.offset, label: $0.element.label, group: Group(id: $0.element.label)) }
         var beats: [StreamBeat] = []
+        /// How the requests ended (`Reliability`).
+        var endings = ReliabilityTally()
         private var calendar = Calendar.current
 
         init() {}
@@ -724,6 +728,7 @@ struct RequestAnalysis {
             if row.requests > 1 { batchedRows += 1 }
             coverage.add(row.trace.evidence, requests: row.requests)
             all.add(row)
+            endings.add(row)
             if let beat = row.stream { beats.append(beat) }
             byModel[row.model, default: Group(id: row.model)].add(row)
             let client = row.client ?? DayUsage.unidentified
@@ -777,6 +782,7 @@ struct RequestAnalysis {
             }
         }
         streams = StreamSummary(beats)
+        reliability = tally.endings.result
         tokensPerWattHour = all.tokensPerWattHour
         servers = byServer.map { Server(id: $0.key, activity: $0.value) }.filter { $0.activity.up >= 60 }
             .sorted(by: Self.busierFirst)

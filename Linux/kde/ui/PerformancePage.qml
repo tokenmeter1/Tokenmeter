@@ -304,6 +304,93 @@ Flickable {
             }
         }
 
+        // How requests ended (since 0.9.7): on their own, cut off at the length limit, aborted or failed, over the
+        // range, by day, by model and by who asked. From the finish reason saved with each request.
+        Card {
+            id: reliabilityCard
+            objectName: "figure:performance.reliability"
+            name: "Reliability"
+            Layout.fillWidth: true
+            readonly property var ended: page.report && page.report.reliability ? page.report.reliability : null
+            readonly property var tones: Format.tones(palette.window)
+            visible: page.report !== null && page.report.rows > 0 && ended !== null
+            function share(value) { return !Format.has(value) ? "—" : value <= 0 ? "0%" : value < 0.0995 ? (value * 100).toFixed(1) + "%" : Math.round(value * 100) + "%" }
+            function rows(list) {
+                return list.map(function (e) {
+                    return [e.name, Format.grouped(e.known), Format.grouped(e.finished),
+                            e.cut > 0 ? { text: Format.grouped(e.cut), color: reliabilityCard.tones.amber } : "0",
+                            e.aborted > 0 ? { text: Format.grouped(e.aborted), color: reliabilityCard.tones.amber } : "0",
+                            e.failed > 0 ? { text: Format.grouped(e.failed), color: reliabilityCard.tones.red } : "0",
+                            reliabilityCard.share(e.share)]
+                })
+            }
+            readonly property var columnsFor: function (first) {
+                return [{ title: first, weight: 3 }, { title: "Known", right: true }, { title: "Finished", right: true }, { title: "Cut Off", right: true },
+                        { title: "Aborted", right: true }, { title: "Failed", right: true }, { title: "Not Finished", weight: 1.2, right: true, bold: true }]
+            }
+            Column {
+                width: parent.width; spacing: 12
+                Label { text: "Reliability"; font.bold: true }
+                Label { width: parent.width; wrapMode: Text.Wrap; text: reliabilityCard.ended ? reliabilityCard.ended.said : "" }
+                // The whole range as one bar: finished, cut off, aborted, failed.
+                StackedBar {
+                    width: parent.width
+                    visible: reliabilityCard.ended !== null && reliabilityCard.ended.all.known > 0
+                    parts: reliabilityCard.ended ? [{ value: reliabilityCard.ended.all.finished, color: reliabilityCard.tones.green },
+                                                    { value: reliabilityCard.ended.all.cut, color: reliabilityCard.tones.amber },
+                                                    { value: reliabilityCard.ended.all.aborted, color: reliabilityCard.tones.slate },
+                                                    { value: reliabilityCard.ended.all.failed, color: reliabilityCard.tones.red }] : []
+                }
+                Flow {
+                    width: parent.width; spacing: 16
+                    visible: reliabilityCard.ended !== null && reliabilityCard.ended.all.known > 0
+                    Repeater {
+                        model: reliabilityCard.ended ? [{ name: "Finished", value: reliabilityCard.ended.all.finished, color: reliabilityCard.tones.green },
+                                                        { name: "Cut off at the length limit", value: reliabilityCard.ended.all.cut, color: reliabilityCard.tones.amber },
+                                                        { name: "Aborted", value: reliabilityCard.ended.all.aborted, color: reliabilityCard.tones.slate },
+                                                        { name: "Failed", value: reliabilityCard.ended.all.failed, color: reliabilityCard.tones.red }] : []
+                        Row {
+                            spacing: 6
+                            Rectangle { width: 8; height: 8; radius: 4; color: modelData.color; anchors.verticalCenter: parent.verticalCenter }
+                            Label { text: modelData.name + " " + Format.grouped(modelData.value); font.pixelSize: Look.px(11); opacity: Look.dim(0.75) }
+                        }
+                    }
+                }
+                Label {
+                    text: "Not Finished by Day (%)"; font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
+                    visible: dayBars.visible
+                }
+                BarChart {
+                    id: dayBars
+                    about: "Share of answers that didn't finish on their own, by day, in percent"
+                    width: parent.width; implicitHeight: 130
+                    visible: reliabilityCard.ended !== null && reliabilityCard.ended.days.length > 1
+                    plain: true; unit: "%"
+                    tint: reliabilityCard.tones.amber
+                    bars: (reliabilityCard.ended ? reliabilityCard.ended.days : []).map(function (d, index, all) {
+                        var every = Math.max(1, Math.ceil(all.length / 8))
+                        return { label: d.name + " · " + d.known + " known", value: (d.share || 0) * 100, tick: index % every === 0 ? d.name.slice(5) : "" }
+                    })
+                }
+                Table {
+                    width: parent.width
+                    visible: rows.length > 0
+                    columns: reliabilityCard.columnsFor("Model")
+                    rows: reliabilityCard.rows(reliabilityCard.ended ? reliabilityCard.ended.models : [])
+                }
+                Table {
+                    width: parent.width
+                    visible: rows.length > 1 || (rows.length === 1 && rows[0][0] !== "Unidentified")
+                    columns: reliabilityCard.columnsFor("Client")
+                    rows: reliabilityCard.rows(reliabilityCard.ended ? reliabilityCard.ended.clients : [])
+                }
+                Label {
+                    width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
+                    text: "From the finish reason saved with each request, where the engine, the Engine Proxy or a coding agent gave one. Cut off means the answer reached its length limit and may be incomplete; aborted, that the client went away or cancelled; failed, an error or a timeout. Requests that don't say how they ended are left out of the shares."
+                }
+            }
+        }
+
         Card {
             objectName: "figure:performance.servers"
             Layout.fillWidth: true

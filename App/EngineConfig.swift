@@ -22,6 +22,8 @@ enum EngineKind: String, Codable, CaseIterable, Identifiable {
     case sglang
     case tensorrt = "trtllm"
     case litellm
+    /// Any other server that speaks the OpenAI API (`OpenAIEngine`).
+    case openai
 
     var id: String { rawValue }
     var displayName: String {
@@ -42,12 +44,13 @@ enum EngineKind: String, Codable, CaseIterable, Identifiable {
         case .sglang: return "SGLang"
         case .tensorrt: return "TensorRT-LLM"
         case .litellm: return "LiteLLM"
+        case .openai: return "Other (OpenAI-compatible)"
         }
     }
     /// The port the engine serves on unless told otherwise.
     var defaultPort: Int {
         switch self {
-        case .kapitsa, .llamacpp, .ninfer, .basalt, .adamant: return 8080
+        case .kapitsa, .llamacpp, .ninfer, .basalt, .adamant, .openai: return 8080
         case .strata: return 8095
         case .omlx, .mtplx, .splash, .vllm, .tensorrt: return 8000
         case .sglang: return 30000
@@ -124,6 +127,8 @@ enum EngineKind: String, Codable, CaseIterable, Identifiable {
             #endif
         case .litellm:
             return "A card for each model the proxy routes to, from its /v1/model/info. For live speed, requests, tokens, spend and time to first token, add prometheus to callbacks under litellm_settings in its config (no Enterprise licence needed). With a database it also lists each request (/spend/logs). Add the master key (LITELLM_MASTER_KEY). Models it sends to a server Tokenmeter already watches are counted in Usage on that server's card only."
+        case .openai:
+            return "For a server that isn't on this list but speaks the OpenAI API: mlx-lm, TabbyAPI, KoboldCpp, llama-swap, Jan, text-generation-webui, LocalAI, TGI and the like. Tokenmeter reads its model list (/v1/models) and, where it has one, a Prometheus /metrics page with TGI's, vLLM's or llama.cpp's series; KoboldCpp and TabbyAPI say a little more. What the server doesn't report (often live speed, tokens and timings) is counted when your apps go through Tokenmeter's Engine Proxy. Add the API key if it asks for one."
         }
     }
 }

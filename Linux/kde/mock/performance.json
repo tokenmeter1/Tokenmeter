@@ -4,8 +4,14 @@
  "logged": 4210,
  "rows": 3184,
  "batchedRows": 2900,
- "coverage": {"measured": 412, "timed": 96, "averaged": 2658, "inferred": 18, "unknown": 0},
- "proxyHint": "Most of these requests only have averaged timings, because their engine reports totals. To time each request, send your apps through Tokenmeter's Engine Proxy (Settings → Engine Proxy) or install an agent reporter.",
+ "coverage": {
+  "measured": 412,
+  "timed": 96,
+  "averaged": 2658,
+  "inferred": 18,
+  "unknown": 0
+ },
+ "proxyHint": "Most of these requests only have averaged timings, because their engine reports totals. To time each request, send your apps through Tokenmeter's Engine Proxy (Settings \u2192 Engine Proxy) or install an agent reporter.",
  "all": {
   "name": "All",
   "requests": 3184,
@@ -274,17 +280,17 @@
    "typicalFirstToken": 0.21
   },
   {
-   "label": "1K–4K",
+   "label": "1K\u20134K",
    "typicalWrite": 58.4,
    "typicalFirstToken": 0.44
   },
   {
-   "label": "4K–16K",
+   "label": "4K\u201316K",
    "typicalWrite": 53.0,
    "typicalFirstToken": 0.93
   },
   {
-   "label": "16K–64K",
+   "label": "16K\u201364K",
    "typicalWrite": 44.7,
    "typicalFirstToken": 3.4
   },
@@ -296,7 +302,7 @@
  ],
  "servers": [
   {
-   "name": "qwen3-coder-30b-q4  ·  llama.cpp :8080",
+   "name": "qwen3-coder-30b-q4  \u00b7  llama.cpp :8080",
    "up": 412000,
    "busy": 39800,
    "busyShare": 0.0966,
@@ -304,7 +310,7 @@
    "tokensPerWattHour": 41200
   },
   {
-   "name": "gemma-3-27b-it-q5  ·  vLLM :8000",
+   "name": "gemma-3-27b-it-q5  \u00b7  vLLM :8000",
    "up": 186000,
    "busy": 19000,
    "busyShare": 0.102,
@@ -312,7 +318,7 @@
    "tokensPerWattHour": 23800
   },
   {
-   "name": "llama3.3:70b  ·  Ollama :11434",
+   "name": "llama3.3:70b  \u00b7  Ollama :11434",
    "up": 90000,
    "busy": 600,
    "busyShare": 0.0067,
@@ -322,5 +328,222 @@
  ],
  "cacheSavedSeconds": 24400,
  "wattHours": 76.6,
- "tokensPerWattHour": 35400
+ "tokensPerWattHour": 35400,
+ "reliability": {
+  "said": "3.2% of 5,566 answers didn't finish on their own: 127 cut off at the length limit, 38 aborted, 11 failed (of 7,406; the others don't say how they ended).",
+  "requests": 7406,
+  "all": {
+   "name": "All",
+   "known": 5566,
+   "finished": 5390,
+   "cut": 127,
+   "aborted": 38,
+   "failed": 11,
+   "share": 0.03162055335968379
+  },
+  "days": [
+   {
+    "name": "2026-11-17",
+    "known": 419,
+    "finished": 410,
+    "cut": 6,
+    "aborted": 3,
+    "failed": 0,
+    "share": 0.021479713603818614
+   },
+   {
+    "name": "2026-11-18",
+    "known": 395,
+    "finished": 388,
+    "cut": 4,
+    "aborted": 2,
+    "failed": 1,
+    "share": 0.017721518987341773
+   },
+   {
+    "name": "2026-11-19",
+    "known": 465,
+    "finished": 452,
+    "cut": 9,
+    "aborted": 4,
+    "failed": 0,
+    "share": 0.02795698924731183
+   },
+   {
+    "name": "2026-11-20",
+    "known": 437,
+    "finished": 431,
+    "cut": 5,
+    "aborted": 1,
+    "failed": 0,
+    "share": 0.013729977116704805
+   },
+   {
+    "name": "2026-11-21",
+    "known": 409,
+    "finished": 397,
+    "cut": 7,
+    "aborted": 3,
+    "failed": 2,
+    "share": 0.029339853300733496
+   },
+   {
+    "name": "2026-11-22",
+    "known": 121,
+    "finished": 120,
+    "cut": 1,
+    "aborted": 0,
+    "failed": 0,
+    "share": 0.008264462809917356
+   },
+   {
+    "name": "2026-11-23",
+    "known": 99,
+    "finished": 96,
+    "cut": 2,
+    "aborted": 1,
+    "failed": 0,
+    "share": 0.030303030303030304
+   },
+   {
+    "name": "2026-11-24",
+    "known": 474,
+    "finished": 463,
+    "cut": 8,
+    "aborted": 2,
+    "failed": 1,
+    "share": 0.023206751054852322
+   },
+   {
+    "name": "2026-11-25",
+    "known": 470,
+    "finished": 441,
+    "cut": 21,
+    "aborted": 5,
+    "failed": 3,
+    "share": 0.06170212765957447
+   },
+   {
+    "name": "2026-11-26",
+    "known": 520,
+    "finished": 478,
+    "cut": 34,
+    "aborted": 6,
+    "failed": 2,
+    "share": 0.08076923076923077
+   },
+   {
+    "name": "2026-11-27",
+    "known": 472,
+    "finished": 455,
+    "cut": 12,
+    "aborted": 4,
+    "failed": 1,
+    "share": 0.036016949152542374
+   },
+   {
+    "name": "2026-11-28",
+    "known": 410,
+    "finished": 402,
+    "cut": 6,
+    "aborted": 2,
+    "failed": 0,
+    "share": 0.01951219512195122
+   },
+   {
+    "name": "2026-11-29",
+    "known": 447,
+    "finished": 439,
+    "cut": 5,
+    "aborted": 3,
+    "failed": 0,
+    "share": 0.017897091722595078
+   },
+   {
+    "name": "2026-11-30",
+    "known": 428,
+    "finished": 418,
+    "cut": 7,
+    "aborted": 2,
+    "failed": 1,
+    "share": 0.02336448598130841
+   }
+  ],
+  "models": [
+   {
+    "name": "Qwen3-Coder-30B-A3B-Q4_K_M",
+    "known": 3015,
+    "finished": 2890,
+    "cut": 96,
+    "aborted": 22,
+    "failed": 7,
+    "share": 0.04145936981757877
+   },
+   {
+    "name": "meta-llama/Llama-3.3-70B-Instruct-AWQ",
+    "known": 1678,
+    "finished": 1640,
+    "cut": 24,
+    "aborted": 11,
+    "failed": 3,
+    "share": 0.02264600715137068
+   },
+   {
+    "name": "qwen3-8b",
+    "known": 770,
+    "finished": 760,
+    "cut": 5,
+    "aborted": 4,
+    "failed": 1,
+    "share": 0.012987012987012988
+   },
+   {
+    "name": "mtplx-qwen36-35b-a3b-optimized-balance-fp16",
+    "known": 103,
+    "finished": 100,
+    "cut": 2,
+    "aborted": 1,
+    "failed": 0,
+    "share": 0.02912621359223301
+   }
+  ],
+  "clients": [
+   {
+    "name": "oh-my-pi",
+    "known": 2323,
+    "finished": 2210,
+    "cut": 88,
+    "aborted": 19,
+    "failed": 6,
+    "share": 0.048643994834266034
+   },
+   {
+    "name": "Claude Code",
+    "known": 1772,
+    "finished": 1730,
+    "cut": 27,
+    "aborted": 12,
+    "failed": 3,
+    "share": 0.023702031602708805
+   },
+   {
+    "name": "Open WebUI",
+    "known": 998,
+    "finished": 980,
+    "cut": 10,
+    "aborted": 6,
+    "failed": 2,
+    "share": 0.018036072144288578
+   },
+   {
+    "name": "Unidentified",
+    "known": 473,
+    "finished": 470,
+    "cut": 2,
+    "aborted": 1,
+    "failed": 0,
+    "share": 0.006342494714587738
+   }
+  ]
+ }
 }

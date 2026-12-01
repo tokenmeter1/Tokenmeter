@@ -1278,6 +1278,38 @@ extension TokenmeterService {
         struct ServerChoice: Encodable {
             let id: String, name: String
         }
+        /// How requests ended (since 0.9.9): a row for everything, each day, each model and each client. `share` is
+        /// the part of the requests with a known ending that didn't finish on their own, 0 to 1.
+        struct Ended: Encodable {
+            let name: String
+            let known: Int, finished: Int, cut: Int, aborted: Int, failed: Int
+            let share: Double?
+
+            init(_ name: String, _ endings: Endings) {
+                self.name = name
+                known = endings.known; finished = endings.finished; cut = endings.cut; aborted = endings.aborted; failed = endings.failed
+                share = endings.share
+            }
+        }
+        struct ReliabilityAnswer: Encodable {
+            /// One sentence that sums it up.
+            let said: String
+            /// Requests in the range, whether or not they say how they ended.
+            let requests: Int
+            let all: Ended
+            /// Oldest first, named "yyyy-MM-dd".
+            let days: [Ended]
+            let models: [Ended], clients: [Ended]
+
+            init(_ reliability: Reliability) {
+                said = reliability.said
+                requests = reliability.requests
+                all = Ended("All", reliability.all)
+                days = reliability.days.suffix(90).map { Ended($0.id, $0.endings) }
+                models = reliability.models.prefix(12).map { Ended($0.id, $0.endings) }
+                clients = reliability.clients.prefix(10).map { Ended($0.id, $0.endings) }
+            }
+        }
 
         let range: String
         let keepDays: Int
@@ -1302,6 +1334,8 @@ extension TokenmeterService {
         let tokensPerWattHour: Double?
         /// How the answers through an Engine Proxy streamed (since 0.8.23).
         let streams: StreamSummary?
+        /// How the requests ended (since 0.9.9).
+        let reliability: ReliabilityAnswer
 
         /// `scope` is whose requests to count: every machine's that shares its history, this one's, or one other's.
         @MainActor init(range: UsageRange, scope: MachineScope, server: String?) {
@@ -1338,6 +1372,7 @@ extension TokenmeterService {
             wattHours = analysis.wattHours
             tokensPerWattHour = analysis.tokensPerWattHour
             streams = analysis.streams
+            reliability = ReliabilityAnswer(analysis.reliability)
         }
     }
 
