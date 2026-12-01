@@ -70,6 +70,7 @@ Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force -Path $stage | Out-Null
 Copy-Item $program $stage
 Copy-Item (Join-Path $PSScriptRoot "install.ps1") $stage
+Copy-Item (Join-Path $PSScriptRoot "tray.ps1") $stage
 Get-ChildItem (Split-Path -Parent $program) -Filter *.dll -ErrorAction SilentlyContinue | Copy-Item -Destination $stage
 
 # Swift's runtime: the folder of swiftCore.dll that this PC's Swift uses (it is in PATH), else the newest one

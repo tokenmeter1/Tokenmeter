@@ -42,6 +42,17 @@ This copies the service to `%LOCALAPPDATA%\Tokenmeter`, starts it, and makes it 
 
 The PC that built the service has Swift's own libraries. To run it on another PC, install the MSI there (next section), or install the Swift toolchain there too, or copy the Swift runtime's DLLs beside `tokenmeter.exe`.
 
+## The icon beside the clock
+
+From 0.9.23 the install (the MSI and `install.ps1` alike) puts Tokenmeter's icon in the notification area, so you can see that the service runs. Windows tucks new icons under the **^** arrow: drag it out beside the clock to keep it in view.
+
+- **Green** dial: the service is running. The needle swings over while a server is writing. **Grey**: the service isn't answering.
+- Rest the pointer on it and it says whether the service is running or stopped, with the number of servers and the tokens a second.
+- **Click** it to open the dashboard in your browser (the same pages a phone sees, read from this PC).
+- **Right-click** for **Start**, **Stop** or **Restart the Service**, and **Hide This Icon**.
+
+The icon is a small script (`tray.ps1`, beside the service) that asks the service on this PC every five seconds; it starts when you log in, from a shortcut named **Tokenmeter Icon** in your Startup folder. Install with `install.ps1 -NoIcon` to leave it out, or delete that shortcut. It only shows the service: closing or hiding it doesn't stop the service.
+
 ## Make the MSI (for a release)
 
 `Windows\build.ps1 -Msi` builds the service and packs it as `dist\Tokenmeter-<version>-windows-x64.msi` (`-arm64` on an Arm PC); `Windows\package.ps1` packs a service that is already built. The version is the one the service reports (`App\StatusJSON.swift`), or give another with `Windows\package.ps1 -Version 0.9.17`. It needs WiX Toolset 5, a .NET tool, installed once:
