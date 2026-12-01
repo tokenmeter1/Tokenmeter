@@ -312,6 +312,9 @@ enum MCP {
 
     // MARK: Answers in words
 
+    // Not optimized: Swift 6.4.3 for Windows crashes optimizing it (an assertion in SimplifyCFG, "Erasing block
+    // argument that has uses!"). It makes one short text for the MCP tool, so speed doesn't matter here.
+    @_optimize(none)
     static func serversText(here: StatusReport, others: [StatusReport]) -> String {
         var lines: [String] = []
         var free: [String] = []
