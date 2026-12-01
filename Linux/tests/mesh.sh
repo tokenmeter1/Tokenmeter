@@ -49,10 +49,13 @@ curl -sf $ada/mesh | field 'd["name"], d["open"], len(d["id"])' | grep -q "('ada
 
 # They hear each other's announcements: each lists the three others as found, alone, to add. One that was
 # told not to look (as one that keeps to itself) hears nothing and isn't heard.
-found='sorted(f["name"] for f in d["found"])'
+# Only the four started here are looked at: another Tokenmeter on the same network (the workflow keeps one running
+# for its other steps) is found too, and is none of this test's business.
+ours='[f for f in d["found"] if f["name"] in ("ada", "bo", "cy", "di")]'
+found="sorted(f[\"name\"] for f in $ours)"
 until_is $ada/mesh "$found" "['bo', 'cy', 'di']" "ada didn't find the others on the network"
 until_is $di/mesh "$found" "['ada', 'bo', 'cy']" "di didn't find the others on the network"
-curl -sf $ada/mesh | field 'sorted((f["address"], f["members"], f["suggest"]) for f in d["found"])' \
+curl -sf $ada/mesh | field "sorted((f[\"address\"], f[\"members\"], f[\"suggest\"]) for f in $ours)" \
     | grep -q "\[('$address:7762', 1, 'add'), ('$address:7763', 1, 'add'), ('$address:7764', 1, 'add')\]" || fail "what ada knows of the machines it found"
 curl -sf -X POST $di/settings -d '{"meshDiscovery":false}' | field 'd["meshDiscovery"]' | grep -q False || fail "discovery wasn't switched off"
 until_is $di/mesh "$found, d[\"discovery\"]" "([], False)" "di still lists machines with discovery off"
@@ -79,7 +82,7 @@ until_is $bo/mesh "$online" "['ada', 'bo']" "bo didn't join after it was allowed
 until_is $ada/mesh "$online" "['ada', 'bo']" "ada doesn't see bo online"
 until_is $ada/mesh "$found" "['cy', 'di']" "a member was still listed as found"
 # Alone, di is offered to join a mesh it found; ada, in one, is offered to add.
-until_is $di/mesh 'sorted((f["name"], f["members"], f["suggest"]) for f in d["found"])' "[('ada', 2, 'join'), ('bo', 2, 'join'), ('cy', 1, 'add')]" "di doesn't see the mesh it could join"
+until_is $di/mesh "sorted((f[\"name\"], f[\"members\"], f[\"suggest\"]) for f in $ours)" "[('ada', 2, 'join'), ('bo', 2, 'join'), ('cy', 1, 'add')]" "di doesn't see the mesh it could join"
 curl -sf $bo/mesh | field 'd["asking"]' | grep -q "\[\]" || fail "bo still shows it is asking"
 HOME="$work/ada" "$tokenmeter" mesh --port 7761 | grep -q "bo" || fail "tokenmeter mesh doesn't list bo"
 # Members read each other's history whatever the sharing switch says; everyone else still can't.
