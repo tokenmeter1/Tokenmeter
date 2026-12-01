@@ -111,6 +111,13 @@ until_is $cy/updates 'd["problem"].endswith("Update the Others installs it on th
 until_is $ada/updates 'd["lastCheck"] > 0' True "ada, reached only through bo, wasn't told to look"
 curl -sf $cy/updates | field '[m["problem"] for m in d["members"] if m["name"] == "ada"]' | grep -qx "\['']" || fail "cy says it didn't reach ada"
 rm "$work/cy-updates/tokenmeter-service-99.0.0-macos-arm64.tar.gz"
+# The Setup page and the Models page read another member: bo straight from ada, cy through bo.
+member_id() { curl -sf "$1/mesh" | field "[m[\"id\"] for m in d[\"members\"] if m[\"name\"] == \"$2\"][0]"; }
+ada_id=$(member_id $bo ada)
+until_is "$bo/setup/map?machine=$ada_id" 'd["machine"], d["remote"], not d["gizmo"].startswith("Asking") and "answering" not in d["gizmo"]' "('ada', True, True)" "bo's Setup page never heard from ada"
+until_is "$cy/setup/map?machine=$(member_id $cy ada)" 'd["machine"], d["remote"], not d["gizmo"].startswith("Asking") and "answering" not in d["gizmo"]' "('ada', True, True)" "cy's Setup page never heard from ada through bo"
+if curl -sf -m 3 "http://$address:7761/mesh/setup/map" >/dev/null; then fail "a stranger read the Setup page"; fi
+if curl -sf -m 3 "http://$address:7761/mesh/models" >/dev/null; then fail "a stranger read the Models page"; fi
 
 # di asks cy. Ignored there, it is in everyone's Ignored list, and bo can allow it after all.
 HOME="$work/di" "$tokenmeter" mesh --port 7764 | grep -q "Found on this network" || fail "tokenmeter mesh doesn't list what it found"
@@ -130,4 +137,4 @@ until_is $cy/mesh "$names" "['ada', 'bo', 'cy']" "cy didn't hear di was removed"
 until_is $di/mesh "$names" "['di']" "di didn't learn it was removed"
 until_is $ada/machines 'sorted(m["report"]["host"] for m in d["machines"] if m["online"])' "['bo', 'cy']" "ada's list of machines after removing di"
 if curl -sf -X POST $ada/mesh -d '{}' >/dev/null; then fail "an empty decision was taken"; fi
-echo "The mesh: finding each other, asking, Not Now, allowing, being added, passing the list on, members' history, Ignore and allowing after all, reading through another member, removing: all as expected."
+echo "The mesh: finding each other, asking, Not Now, allowing, being added, passing the list on, members' history, Ignore and allowing after all, reading through another member, the Setup page of another member, removing: all as expected."
