@@ -102,7 +102,8 @@ curl -sf "$ada/xray/tools?days=1" | field '[(t["name"], t["server"], t["calls"],
 curl -sf "$ada/agents/live" | field '[(i["name"], i["server"]) for i in d["recent"] if i["kind"] == "tool"]' | grep -q "^\[('find', 'search')\]$" \
     || fail "the live feed: $(curl -sf "$ada/agents/live")"
 # The proxies' lines make no session of their own. (A server that happens to run on this machine, such as another
-# test's stand-in, shows as a "quiet" session of its own, which is none of the proxies' doing.)
+# test's stand-in, shows as a "quiet" session of its own, which is none of the proxies' doing. Reports that other
+# agents left in ~/.tokenmeter/reports, which every service of this user reads, would show here too.)
 sources='sorted((s["source"], s["name"]) for s in d["sessions"] if s["source"] != "quiet")'
 curl -sf "$ada/xray?days=1" | field "$sources" | grep -q "^\[('agent', 'test-agent')\]$" \
     || fail "the proxy's call made a session of its own: $(curl -sf "$ada/xray?days=1" | field "$sources")"

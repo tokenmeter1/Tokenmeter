@@ -206,6 +206,9 @@ jobs:
           curl -sf localhost:7733/agents | grep -q '"agent":"test-agent"'
           curl -sf localhost:7733/agents | grep -q '"agent":"file-agent"'
           curl -sf localhost:7733/agents | grep -q '"id":"oh-my-pi"'
+          # The file goes again: the reports folder is in the real home folder, which every later test's service reads
+          # too (Linux/tests/wait.sh counts the sessions it finds).
+          rm -f "$folder/file-agent.jsonl"
           # The other pages answer.
           curl -sf "localhost:7733/performance?range=today" | grep -q '"range":"today"'
           curl -sf "localhost:7733/costs?range=all" | grep -q '"twins"'
