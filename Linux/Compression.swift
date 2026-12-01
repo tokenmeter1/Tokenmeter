@@ -15,7 +15,7 @@ enum Gzip {
             return nil
         }
         defer { deflateEnd(&stream) }
-        var packed = Data(count: Int(deflateBound(&stream, UInt(data.count))))
+        var packed = Data(count: Int(deflateBound(&stream, uLong(data.count))))
         let capacity = packed.count
         let status: Int32 = data.withUnsafeBytes { source in
             packed.withUnsafeMutableBytes { target in
