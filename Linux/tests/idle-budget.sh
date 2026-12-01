@@ -51,6 +51,13 @@ join "$home/threads0" "$home/threads1" | awk -v s="$seconds" '{ v = ($6 - $3) / 
 if [ "$wakes" -gt 60 ]; then
     echo "  The programs using the processor:"
     ps -eo pid,etimes,pcpu,args --sort=-pcpu | head -12 | cut -c1-160 | sed 's/^/    /'
+    echo "  Its sockets:"
+    python3 Linux/tests/sockets-of.py $service 2>&1 | sed 's/^/    /'
+    # The busiest thread, looked at 200 times over two seconds: the system call it sits in (number and arguments).
+    busiest=$(join "$home/threads0" "$home/threads1" | awk '{ print $6 - $3, $1 }' | sort -nr | head -1 | cut -d' ' -f2)
+    echo "  Thread $busiest, where it waits (system call, arguments), 200 looks:"
+    for look in $(seq 200); do cat /proc/$service/task/$busiest/syscall 2>/dev/null; sleep 0.01; done \
+        | awk '{ $NF = ""; $(NF - 1) = ""; print }' | sort | uniq -c | sort -nr | head -8 | sed 's/^/    /'
     # Where the busy threads spend their wake-ups: a second service, under strace from its start (strace may only
     # watch what it starts), the system calls of its last 15 s by thread, and the code that makes the most.
     if [ -n "${IDLE_TRACE:-}" ] && { command -v strace >/dev/null || apt-get install -y -qq strace >/dev/null 2>&1; }; then
