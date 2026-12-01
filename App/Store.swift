@@ -81,6 +81,8 @@ final class AppStore: ObservableObject {
     @Published var paletteOpen = false
     /// Connect an Agent was asked for from the Monitor or the palette: the Agents settings open its sheet.
     @Published var connectAgentAsked = false
+    /// Where Connect an Agent opens: "docker" or "remote" when Insights found a caller that isn't named, else here.
+    var connectAgentPlace = ""
     /// A task the Doctor linked to: the Sessions page opens its session, then clears it.
     @Published var taskAsked: DoctorFinding.TaskLink?
     /// A stretch picked on the Machine Room's replay to send again ("Test a Workload Like This"): the Tuning Lab sets

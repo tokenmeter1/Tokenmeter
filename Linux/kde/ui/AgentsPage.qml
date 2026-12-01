@@ -35,11 +35,13 @@ Flickable {
         setupDialog.choosingFolder = place === "folder"
         setupDialog.open()
     }
-    // Connect an Agent, on the first agent found here (from Welcome and the command palette).
-    function connectAgent() {
+    // Connect an Agent, on the first agent found here (from Welcome and the command palette), or in a container or
+    // on another computer when Insights found one that isn't named ("docker" or "remote").
+    function connectAgent(place) {
         var reporters = backend.agents.reporters || []
         var here = reporters.filter(function (r) { return r.state !== "missing" })
-        openSetup(here.length > 0 ? here[0].id : reporters.length > 0 ? reporters[0].id : "claude-code", "here")
+        openSetup(here.length > 0 ? here[0].id : reporters.length > 0 ? reporters[0].id : "claude-code",
+                  place === "docker" || place === "remote" ? place : "here")
     }
 
     // The MCP servers the agents named, and where each runs (`GET /tools`).

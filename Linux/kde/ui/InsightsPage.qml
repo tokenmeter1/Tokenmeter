@@ -13,6 +13,7 @@ Flickable {
     property Backend backend
     property string tab: "overview"
     signal doctorRequested()
+    signal actionRequested(string action)
     readonly property var tones: Format.tones(palette.window)
     readonly property var report: backend.insights || ({})
     readonly property var open: report.open || []
@@ -246,6 +247,7 @@ Flickable {
                 doctor: page.hasDoctor(modelData)
                 backend: page.backend
                 onDoctorRequested: page.doctorRequested()
+                onActionRequested: function (action) { page.actionRequested(action) }
             }
         }
         // MARK: Which connected machines are in it, and which keep theirs to themselves.

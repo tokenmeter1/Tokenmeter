@@ -417,9 +417,11 @@ struct AgentSettings: View {
     private func takeConnectAsk() {
         guard store.connectAgentAsked else { return }
         store.connectAgentAsked = false
+        let place: AgentSetupTarget.Place = store.connectAgentPlace == "docker" ? .docker : store.connectAgentPlace == "remote" ? .remote : .here
+        store.connectAgentPlace = ""
         let reporters = AgentReporter.all
         let here = reporters.filter { $0.state != .agentMissing }
-        setup = AgentSetupTarget(agent: here.first?.id ?? reporters.first?.id ?? "claude-code", place: .here)
+        setup = AgentSetupTarget(agent: here.first?.id ?? reporters.first?.id ?? "claude-code", place: place)
     }
 
     @ViewBuilder private func hereRow(_ reporter: AgentReporter) -> some View {

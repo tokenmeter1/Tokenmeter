@@ -592,7 +592,7 @@ struct InsightCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(insight.source == "engine" ? "Engine reports" : "Anomaly")
+                Text(insight.kind == "unnamed" ? "The proxy saw" : insight.source == "engine" ? "Engine reports" : "Anomaly")
                     .font(.sized(.caption2).weight(.semibold)).padding(.horizontal, 7).padding(.vertical, 2)
                     .background(Capsule().fill(tint.opacity(0.18))).foregroundStyle(tint)
                 Text(insight.priority >= 2 ? "High priority" : "Worth knowing").font(.sized(.caption)).foregroundStyle(.secondary)
@@ -617,6 +617,10 @@ struct InsightCard: View {
                 if doctor != nil {
                     Button("Investigate in Doctor") { AppStore.shared.server = "here" }
                         .help(doctor.map { "The Doctor: \($0.title)" } ?? "")
+                }
+                if let action = insight.action, insight.machine == nil, insight.isOpen {
+                    Button(action.hasPrefix("connect-agent") ? "Connect the Agent…" : "Open") { AppStore.shared.perform(action) }
+                        .buttonStyle(.borderedProminent)
                 }
             }.controlSize(.small)
         }
