@@ -150,6 +150,7 @@ let sources = [
     "Linux/ServerRoutes.swift", "Linux/ShareRoutes.swift", "Linux/BenchRoutes.swift",
     "Linux/Service.swift",
     "Linux/Sockets.swift",
+    "Linux/CurlFetch.swift",
     "Linux/WindowsSystem.swift", "Linux/WindowsCalls.swift",
 ]
 
