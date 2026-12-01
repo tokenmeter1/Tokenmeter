@@ -1,0 +1,11 @@
+{
+ "enabled": true,
+ "endpoint": "http://collector.local:4318",
+ "target": "http://collector.local:4318/v1/metrics",
+ "headerNames": [
+  "Authorization"
+ ],
+ "seconds": 60,
+ "status": "Last sent at 14:02:11, 46 values.",
+ "points": 46
+}

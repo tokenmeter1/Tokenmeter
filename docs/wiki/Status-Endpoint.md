@@ -128,3 +128,22 @@ scrape_configs:
 ```
 
 The machine must let other machines read it (above). Run `tokenmeter metrics` to see the metric names to graph.
+
+Since 0.9.11 there is a board to import: [`docs/grafana/tokenmeter.json`](../grafana/tokenmeter.json). In Grafana choose **Dashboards › New › Import**, upload the file and pick your Prometheus data source. It shows what is being written now, speed by server, the load, the machine (GPU, power, memory) and your [targets](Targets.md), with a **Machine** picker when several machines are scraped.
+
+![The Grafana board](../images/grafana-board.png)
+
+## OpenTelemetry export
+
+Since 0.9.11, for those who already run a collector: **Settings › Network › OpenTelemetry Export** sends the same figures to it as OTLP over HTTP (JSON), under the same names, so the board above reads them whichever way they came. It is off until you give an address and switch it on, and each machine sends its own.
+
+- **Collector:** the address of an OTLP/HTTP receiver, such as `http://localhost:4318` for an OpenTelemetry Collector or Grafana Alloy on the same machine. `/v1/metrics` is added unless the address already ends in it. The body is JSON, which the OpenTelemetry Collector and Grafana Alloy take as they are; from there the figures go on to Prometheus, Grafana Cloud, Datadog, Honeycomb or wherever your collector already sends. A hosted service can be given directly where its OTLP address accepts JSON.
+- **Headers:** what the receiver wants as a key, one on a line: `x-honeycomb-team: your-key` or `Authorization: Basic …`. Their values are kept by the service and never shown again, here or by `GET /otlp`.
+- **Send every:** 15 seconds to 5 minutes; a minute unless changed.
+
+What is sent is exactly what `/metrics` lists: counts, speeds and sizes for each server (labelled with its engine, model, host and port), the machine's GPU, power and memory, today's tokens and requests, and your targets. No prompt, no reply and no client's name. The machine's name goes along as `host.name` and `service.instance.id`. Levels are sent as gauges; the three counts since a server started (`tokens_generated_total`, `prompt_tokens_total`, `requests_total`) as cumulative sums that begin when the server did. Settings shows when it last sent and what the collector answered.
+
+| | |
+|---|---|
+| `GET /otlp` | From this machine only: `enabled`, `endpoint`, `target` (where it posts), `headerNames`, `seconds`, `status` and `points` (values in one export) |
+| `POST /otlp` | From this machine only: `{"enabled": true, "endpoint": "http://localhost:4318", "headers": "name: value", "seconds": 60}`, each optional. An empty `endpoint` switches the export off |

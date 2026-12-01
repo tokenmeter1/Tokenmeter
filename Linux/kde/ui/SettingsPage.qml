@@ -159,6 +159,19 @@ Item {
         backend.get("/proxies", function (answer) { page.proxies = answer.proxies || [] })
         backend.get("/mcp-proxies", function (answer) { page.mcpProxies = answer.proxies || [] })
         backend.get("/gizmo", function (answer) { page.gizmo = answer })
+        loadOtlp()
+    }
+    // The OpenTelemetry export (`GET /otlp`, App/OTLP.swift), and what the service said to the last change.
+    property var otlp: ({})
+    property string otlpProblem: ""
+    function loadOtlp() { backend.get("/otlp", function (answer) { if (answer) page.otlp = answer }) }
+    function setOtlp(change) {
+        backend.send("POST", "/otlp", change, function (error, answer) {
+            page.otlpProblem = error || ""
+            if (answer) page.otlp = answer
+            else page.loadOtlp()
+            otlpCheck.restart()
+        })
     }
     onActiveChanged: if (active) load()
     Component.onCompleted: {
@@ -1057,6 +1070,74 @@ Item {
                       + ((page.settings.statusPort || 7733) !== 7733 ? ", with :" + page.settings.statusPort + " after it" : "") + ". A firewall on this computer has to allow port " + (page.settings.statusPort || 7733) + "."
             }
             Label { width: parent.width; wrapMode: Text.Wrap; text: page.settings.statusProblem || ""; visible: text !== ""; color: page.tones.red; font.pixelSize: Look.px(12) }
+        }
+
+        // The same figures as /metrics, sent to a collector of the user's own. Off until an address is given.
+        Section {
+            title: "OpenTelemetry Export"
+            area: "machines"
+            part: "otlp"
+            note: "Sends the figures of `/metrics` to a collector of your own (an OpenTelemetry Collector or Grafana Alloy, and through it Grafana, Datadog or Honeycomb) as OTLP over HTTP with a JSON body, under the same names, so one Grafana board reads either. Counts, speeds and sizes only: never a prompt, a reply or a client's name. This machine's name and the model names are sent. Off until you switch it on; each machine sends its own."
+            Timer { id: otlpCheck; interval: 7000; onTriggered: page.loadOtlp() }
+            RowLayout {
+                width: parent.width
+                Label { text: "Send Metrics to a Collector"; Layout.fillWidth: true }
+                Switch {
+                    objectName: "otlpSwitch"
+                    checked: page.otlp.enabled === true
+                    enabled: (page.otlp.endpoint || "") !== ""
+                    onToggled: page.setOtlp({ enabled: checked })
+                }
+            }
+            TextField {
+                objectName: "otlpEndpoint"
+                width: parent.width
+                Accessible.name: "Collector address"
+                placeholderText: "http://localhost:4318"
+                text: page.otlp.endpoint || ""
+                onEditingFinished: if (text.trim() !== (page.otlp.endpoint || "")) page.setOtlp({ endpoint: text.trim() })
+            }
+            TextField {
+                objectName: "otlpHeaders"
+                width: parent.width
+                Accessible.name: "Headers"
+                placeholderText: (page.otlp.headerNames || []).length > 0
+                    ? "Saved: " + page.otlp.headerNames.join(", ") + ". Type new ones to replace them."
+                    : "Headers, if the collector wants a key: x-honeycomb-team: your-key"
+                echoMode: TextInput.PasswordEchoOnEdit
+                onEditingFinished: if (text.trim() !== "") { page.setOtlp({ headers: text.trim() }); text = "" }
+            }
+            RowLayout {
+                width: parent.width
+                spacing: 10
+                Label { text: "Send Every"; Layout.fillWidth: true }
+                ComboBox {
+                    Accessible.name: "Send every"
+                    readonly property var choices: [15, 30, 60, 300]
+                    model: ["15 seconds", "30 seconds", "Minute", "5 minutes"]
+                    currentIndex: Math.max(0, choices.indexOf(page.otlp.seconds || 60))
+                    onActivated: function (index) { page.setOtlp({ seconds: choices[index] }) }
+                }
+                Button {
+                    text: "Forget Headers"; flat: true
+                    visible: (page.otlp.headerNames || []).length > 0
+                    onClicked: page.setOtlp({ headers: "" })
+                }
+            }
+            Label {
+                width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(11); opacity: Look.dim(0.6)
+                visible: (page.otlp.target || "") !== ""
+                text: "Posted to " + (page.otlp.target || "") + ", " + (page.otlp.points || 0) + " values each time."
+            }
+            Label {
+                objectName: "otlpStatus"
+                width: parent.width; wrapMode: Text.Wrap; font.pixelSize: Look.px(12)
+                text: page.otlpProblem !== "" ? page.otlpProblem : (page.otlp.status || "")
+                visible: text !== ""
+                readonly property bool wrong: page.otlpProblem !== "" || text.indexOf(": ") > 0
+                color: wrong ? page.tones.red : palette.windowText
+                opacity: wrong ? 1 : Look.dim(0.75)
+            }
         }
 
         // Other Machines and sharing moved to the Mesh page.

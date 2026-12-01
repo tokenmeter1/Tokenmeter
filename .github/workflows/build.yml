@@ -206,6 +206,9 @@ jobs:
           curl -sf localhost:7733/agents | grep -q '"agent":"test-agent"'
           curl -sf localhost:7733/agents | grep -q '"agent":"file-agent"'
           curl -sf localhost:7733/agents | grep -q '"id":"oh-my-pi"'
+          # The file goes again: the reports folder is in the real home folder, which every later test's service reads
+          # too (Linux/tests/wait.sh counts the sessions it finds).
+          rm -f "$folder/file-agent.jsonl"
           # The other pages answer.
           curl -sf "localhost:7733/performance?range=today" | grep -q '"range":"today"'
           curl -sf "localhost:7733/costs?range=all" | grep -q '"twins"'
@@ -341,6 +344,10 @@ jobs:
         # Model folders of Ollama, LM Studio, Hugging Face and llama.cpp in a home folder of its own: the files are
         # found with their sizes, and a model that never ran gets an estimate from its file. No model is loaded.
         run: sh Linux/tests/models.sh .build/release/tokenmeter
+      - name: OpenTelemetry export
+        # A stand-in collector: nothing is sent until the export is on, then the figures of /metrics arrive under the
+        # same names with the headers given, a refusal is told, and switching it off stops the sending.
+        run: sh Linux/tests/otlp.sh .build/release/tokenmeter
       - name: The idle service stays within its budget
         # Processor time, wake-ups, open files and memory of a service with nothing to watch, over a minute.
         # The stand-in engines of the steps above are stopped first: with them it has work to do.
