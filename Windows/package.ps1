@@ -23,8 +23,16 @@ $project = Split-Path -Parent $PSScriptRoot
 Set-Location $project
 $wixVersion = "5.0.2"
 
-$program = Join-Path $project ".build\release\tokenmeter.exe"
-if (-not (Test-Path $program)) {
+# Where the build left tokenmeter.exe: .build\release, or, with Swift 6.4's build system where Windows doesn't let
+# it make that link (no Developer Mode), the release products folder under .build\out. The newest one wins.
+function Find-Built([string]$project) {
+    $build = Join-Path $project ".build"
+    @((Join-Path $build "release\tokenmeter.exe")) + @(Get-ChildItem (Join-Path $build "out\Products") -Directory -Filter "Release*" -ErrorAction SilentlyContinue |
+        ForEach-Object { Get-ChildItem $_.FullName -Recurse -Filter tokenmeter.exe -ErrorAction SilentlyContinue } | ForEach-Object { $_.FullName }) |
+        Where-Object { Test-Path $_ } | Sort-Object { (Get-Item $_).LastWriteTime } -Descending | Select-Object -First 1
+}
+$program = Find-Built $project
+if (-not $program) {
     Write-Host "There is no service to pack. Build it first: powershell -ExecutionPolicy Bypass -File Windows\build.ps1"
     exit 1
 }

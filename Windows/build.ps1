@@ -5,7 +5,8 @@
 #
 # It needs the Swift toolchain for Windows (https://www.swift.org/install/windows, or
 # `winget install --id Swift.Toolchain -e`), which brings the Visual Studio build tools and the Windows SDK.
-# The service is left at .build\release\tokenmeter.exe; Windows\install.ps1 installs it.
+# The service is left at .build\release\tokenmeter.exe (with Swift 6.4, under .build\out\Products); Windows\install.ps1
+# installs it.
 #
 #   powershell -ExecutionPolicy Bypass -File Windows\build.ps1 -Msi
 #
@@ -21,6 +22,15 @@ if (-not (Get-Command swift -ErrorAction SilentlyContinue)) {
     exit 1
 }
 
+# Where the build left tokenmeter.exe: .build\release, or, with Swift 6.4's build system where Windows doesn't let
+# it make that link (no Developer Mode), the release products folder under .build\out. The newest one wins.
+function Find-Built([string]$project) {
+    $build = Join-Path $project ".build"
+    @((Join-Path $build "release\tokenmeter.exe")) + @(Get-ChildItem (Join-Path $build "out\Products") -Directory -Filter "Release*" -ErrorAction SilentlyContinue |
+        ForEach-Object { Get-ChildItem $_.FullName -Recurse -Filter tokenmeter.exe -ErrorAction SilentlyContinue } | ForEach-Object { $_.FullName }) |
+        Where-Object { Test-Path $_ } | Sort-Object { (Get-Item $_).LastWriteTime } -Descending | Select-Object -First 1
+}
+
 $log = Join-Path $project "windows-build.log"
 $errors = Join-Path $project "windows-build-errors.txt"
 Remove-Item $errors -ErrorAction SilentlyContinue
@@ -33,7 +43,8 @@ $ErrorActionPreference = "Stop"
 
 if ($code -eq 0) {
     Write-Host ""
-    Write-Host "Built: .build\release\tokenmeter.exe"
+    $built = Find-Built $project
+    Write-Host "Built: $built"
     if ($Msi) {
         & (Join-Path $PSScriptRoot "package.ps1")
         exit $LASTEXITCODE
