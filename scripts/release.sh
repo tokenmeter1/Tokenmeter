@@ -16,6 +16,7 @@
 #   Tokenmeter-<version>-linux-<arch>.tar.gz and .flatpak     scripts/package-linux.sh, scripts/package-flatpak.sh
 #   tokenmeter-service-<version>-<platform>.tar.gz + .sha256  scripts/package-service.sh (the Mac one comes with package.sh)
 #   Tokenmeter-<version>-android.apk                          Android/build.sh (signed with your kept key)
+#   Tokenmeter-<version>-windows-x64.msi                      Windows/build.ps1 -Msi, on Windows (copy it here)
 # The service packages are what the machines of a mesh download when they update: each is checked against its
 # .sha256 first, and gets one written when it has none.
 #
@@ -154,6 +155,8 @@ for arch in x86_64 aarch64; do
 done
 has "^Tokenmeter-$version-linux-x86_64\.flatpak$" || missing="$missing
   the Flatpak (Tokenmeter-$version-linux-x86_64.flatpak, from scripts/package-flatpak.sh)"
+has "^Tokenmeter-$version-windows-(x64|arm64)\.msi$" || missing="$missing
+  the Windows installer (Tokenmeter-$version-windows-x64.msi, from Windows/build.ps1 -Msi on Windows: copy it into this folder)"
 if ! has "^Tokenmeter-$version-android\.apk$"; then
   missing="$missing
   the Android app (Tokenmeter-$version-android.apk, from Android/build.sh, which writes it to dist/)"

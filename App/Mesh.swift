@@ -994,7 +994,10 @@ final class MeshStore: ObservableObject {
 /// another member when none does.
 enum MeshFetch {
     /// `request` as built for `peer`'s address in the list. A machine that isn't a member is asked as it is.
-    static func data(for request: URLRequest, peer: String, relay: Bool = true, hops: Int = MeshLogic.maxHops - 1) async throws -> (Data, URLResponse) {
+    /// `direct` tries the member's own addresses even when it was lately read through another, and waits the
+    /// request's whole time for them: for what can't be passed on as it is (a POST, which a relay doesn't carry).
+    static func data(for request: URLRequest, peer: String, relay: Bool = true, hops: Int = MeshLogic.maxHops - 1,
+                     direct: Bool = false) async throws -> (Data, URLResponse) {
         let route = await MeshStore.shared.route(for: peer)
         guard let member = route.member, let url = request.url else {
             var plain = request
@@ -1002,16 +1005,16 @@ enum MeshFetch {
             return try await HTTPFetch.data(for: plain)
         }
         var failure: Error = URLError(.cannotConnectToHost)
-        if route.tryDirect {
+        if route.tryDirect || direct {
             for candidate in route.candidates {
                 guard let place = FleetStore.url(for: candidate), var parts = URLComponents(url: url, resolvingAgainstBaseURL: false) else { continue }
                 parts.host = place.host
                 parts.port = place.port
-                guard let direct = parts.url else { continue }
+                guard let straight = parts.url else { continue }
                 if MeshStore.blocked.contains(MeshLogic.normal(candidate).lowercased()) { continue }
                 var asked = request
-                asked.url = direct
-                if !route.settled { asked.timeoutInterval = min(request.timeoutInterval, 2) }
+                asked.url = straight
+                if !route.settled, !direct { asked.timeoutInterval = min(request.timeoutInterval, 2) }
                 MeshLogic.sign(&asked, id: route.myID, token: route.myToken)
                 do {
                     let (data, response) = try await HTTPFetch.data(for: asked)

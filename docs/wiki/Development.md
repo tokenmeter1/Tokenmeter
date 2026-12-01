@@ -141,6 +141,8 @@ scripts/package-flatpak.sh    # on Linux: the Flatpak
 Android/build.sh              # with the Android SDK: the Android app, signed with your kept key
 ```
 
+On Windows, `Windows\build.ps1 -Msi` makes `dist\Tokenmeter-<version>-windows-x64.msi` (it needs WiX Toolset 5: [Windows](Windows.md#make-the-msi-for-a-release)). Copy it into the `dist` folder of the machine you release from.
+
 Then `scripts/release.sh` makes the tag and the release on GitHub and uploads the files. It builds nothing:
 
 ```sh
@@ -149,7 +151,7 @@ scripts/release.sh dist              # tag v<version>, publish, upload
 scripts/release.sh ~/mac-dist ~/linux-dist    # packages gathered from several machines
 ```
 
-It takes the version from the file names, checks each service package against its `.sha256` (and makes the checksum file where one is missing), lists what a whole release would also carry (the Android app among them, `Tokenmeter-<version>-android.apk`), and asks before it publishes. Run it again from another machine to add that machine's packages to the same release: files the release already has are left alone (`--replace` uploads them again). `--draft` leaves the release for you to look at first; a draft is offered to nobody. The tag points at the commit checked out where you run it (`--commit` names another), which must be pushed. It needs GitHub's `gh` tool, signed in once with `gh auth login`. `scripts/release.sh --help` lists the rest.
+It takes the version from the file names, checks each service package against its `.sha256` (and makes the checksum file where one is missing), lists what a whole release would also carry (the Android app among them, `Tokenmeter-<version>-android.apk`, and the Windows installer, `Tokenmeter-<version>-windows-x64.msi`), and asks before it publishes. Run it again from another machine to add that machine's packages to the same release: files the release already has are left alone (`--replace` uploads them again). `--draft` leaves the release for you to look at first; a draft is offered to nobody. The tag points at the commit checked out where you run it (`--commit` names another), which must be pushed. It needs GitHub's `gh` tool, signed in once with `gh auth login`. `scripts/release.sh --help` lists the rest.
 
 **By a tag**, when GitHub Actions is available: pushing a tag such as `v0.7.0` runs the release workflow, which tests, builds that version, and publishes a GitHub release with an ad-hoc signed DMG, the Linux tarballs (x86_64, and aarch64 built under QEMU) and the Flatpak. It leaves out the Android app, which would be signed with a key made for that run and so couldn't update the app on a phone: add it with `scripts/release.sh dist` after `Android/build.sh`. One or the other for a version: a release made by `release.sh` makes the tag too, which starts this workflow where Actions runs; it then stops at its publish step because the release is already there, and changes nothing.
 

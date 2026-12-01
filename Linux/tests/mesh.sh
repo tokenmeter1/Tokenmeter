@@ -42,9 +42,11 @@ online='sorted(m["name"] for m in d["members"] if m["online"])'
 # cy can't reach ada itself, as on another part of the network: it reads ada through bo, further down.
 serve ada 7761
 serve bo 7762
-serve cy 7763 TOKENMETER_MESH_BLOCK="$address:7761,127.0.0.1:7761"
+serve cy 7763 TOKENMETER_MESH_BLOCK="$address:7761,127.0.0.1:7761" TOKENMETER_UPDATES_FOLDER="$work/cy-updates"
 serve di 7764
 for url in $ada $bo $cy $di; do until_is $url/mesh 'len(d["members"])' 1 "a service didn't start"; done
+# None looks for updates by itself (a minute after starting), so a look below is one it was told to do.
+for url in $ada $bo $cy $di; do curl -sf -X POST $url/updates -d '{"updateCheck":"off","updateSource":"folder"}' >/dev/null || fail "update settings"; done
 curl -sf $ada/mesh | field 'd["name"], d["open"], len(d["id"])' | grep -q "('ada', True, 64)" || fail "ada's own mesh"
 
 # They hear each other's announcements: each lists the three others as found, alone, to add. One that was
@@ -99,6 +101,16 @@ until_is $ada/mesh "$online" "['ada', 'bo', 'cy']" "ada doesn't see cy online"
 # cy can't reach ada, so it reads it through bo and says so.
 until_is $cy/mesh '[(m["online"], m["via"]) for m in d["members"] if m["name"] == "ada"]' "[(True, 'bo')]" "cy doesn't read ada through bo"
 until_is $cy/machines 'sorted((m["report"]["host"], m.get("via")) for m in d["machines"] if m["online"])' "[('ada', 'bo'), ('bo', None)]" "cy's list of machines"
+# Check Now on cy, whose updates folder holds a later package for another system: the members behind are told to
+# look, ada too, which cy reaches only through bo (a relay passes reads on, not a POST; ada used to be left out).
+mkdir -p "$work/cy-updates"
+: >"$work/cy-updates/tokenmeter-service-99.0.0-macos-arm64.tar.gz"
+curl -sf $ada/updates | field 'd["lastCheck"]' | grep -qx '0\(\.0\)\?' || fail "ada had looked for updates before it was told to"
+curl -sf -X POST $cy/updates -d '{"check":true}' >/dev/null || fail "Check Now on cy"
+until_is $cy/updates 'd["problem"].endswith("Update the Others installs it on them now.")' True "cy's Check Now didn't tell the members behind"
+until_is $ada/updates 'd["lastCheck"] > 0' True "ada, reached only through bo, wasn't told to look"
+curl -sf $cy/updates | field '[m["problem"] for m in d["members"] if m["name"] == "ada"]' | grep -qx "\['']" || fail "cy says it didn't reach ada"
+rm "$work/cy-updates/tokenmeter-service-99.0.0-macos-arm64.tar.gz"
 # The Setup page and the Models page read another member: bo straight from ada, cy through bo.
 member_id() { curl -sf "$1/mesh" | field "[m[\"id\"] for m in d[\"members\"] if m[\"name\"] == \"$2\"][0]"; }
 ada_id=$(member_id $bo ada)
