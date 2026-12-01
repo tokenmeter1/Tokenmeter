@@ -26,7 +26,7 @@ cd Tokenmeter
 powershell -ExecutionPolicy Bypass -File Windows\build.ps1
 ```
 
-The first build takes several minutes. It leaves the service at `.build\release\tokenmeter.exe`. When the build fails, the script writes every different error to `windows-build-errors.txt` in the same folder: that file is what to send.
+The first build takes several minutes. It leaves the service at `.build\release\tokenmeter.exe` (with Swift 6.4, in a `Release` folder under `.build\out\Products` when Windows won't let it make the `.build\release` link; the scripts look in both). When the build fails, the script writes every different error to `windows-build-errors.txt` in the same folder: that file is what to send.
 
 ## 2. Install it
 

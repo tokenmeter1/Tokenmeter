@@ -5,8 +5,8 @@
 #   powershell -ExecutionPolicy Bypass -File Windows\install.ps1 -LocalOnly    other machines can't read it
 #   powershell -ExecutionPolicy Bypass -File Windows\install.ps1 -Uninstall    remove it, keeping the usage history
 #
-# The service is taken from a tokenmeter.exe next to this script, else from .build\release (Windows\build.ps1
-# builds it there). It goes to %LOCALAPPDATA%\Tokenmeter and answers on port 7733.
+# The service is taken from a tokenmeter.exe next to this script, else from what Windows\build.ps1 built (.build\release,
+# or with Swift 6.4 under .build\out\Products). It goes to %LOCALAPPDATA%\Tokenmeter and answers on port 7733.
 #
 # The MSI (Windows\package.ps1) installs this script beside the service and runs it with -Msi: the files are
 # already in place, so it only sets up the start at login and starts the service (with -Uninstall, it only stops
@@ -21,6 +21,15 @@ if ($Msi) { $folder = $PSScriptRoot }
 $program = Join-Path $folder "tokenmeter.exe"
 $task = "Tokenmeter"
 $shortcut = Join-Path ([Environment]::GetFolderPath("Startup")) "Tokenmeter.lnk"
+
+# Where the build left tokenmeter.exe: .build\release, or, with Swift 6.4's build system where Windows doesn't let
+# it make that link (no Developer Mode), the release products folder under .build\out. The newest one wins.
+function Find-Built([string]$project) {
+    $build = Join-Path $project ".build"
+    @((Join-Path $build "release\tokenmeter.exe")) + @(Get-ChildItem (Join-Path $build "out\Products") -Directory -Filter "Release*" -ErrorAction SilentlyContinue |
+        ForEach-Object { Get-ChildItem $_.FullName -Recurse -Filter tokenmeter.exe -ErrorAction SilentlyContinue } | ForEach-Object { $_.FullName }) |
+        Where-Object { Test-Path $_ } | Sort-Object { (Get-Item $_).LastWriteTime } -Descending | Select-Object -First 1
+}
 
 function Stop-Service-Process {
     Get-Process -Name tokenmeter -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $program } | Stop-Process -Force
@@ -44,8 +53,8 @@ if ($Msi) {
     }
     Stop-Service-Process
 } else {
-    $source = @((Join-Path $PSScriptRoot "tokenmeter.exe"), (Join-Path $project ".build\release\tokenmeter.exe")) |
-        Where-Object { Test-Path $_ } | Select-Object -First 1
+    $source = Join-Path $PSScriptRoot "tokenmeter.exe"
+    if (-not (Test-Path $source)) { $source = Find-Built $project }
     if (-not $source) {
         Write-Host "There is no tokenmeter.exe to install. Build it first: powershell -ExecutionPolicy Bypass -File Windows\build.ps1"
         exit 1
