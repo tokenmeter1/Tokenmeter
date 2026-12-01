@@ -214,7 +214,9 @@ struct StandardRunsView: View {
                 .toggleStyle(.checkbox).labelsHidden().help("Compare with another run")
             stamp(official(run))
             Text(SessionsView.when(run.started)).frame(width: 110, alignment: .leading)
-            Text(run.model + " · " + run.engine + (keeper(run).map { " · on \($0.name)" } ?? "") + (run.ranFrom.map { " · from \($0)" } ?? ""))
+            let onMachine: String = keeper(run).map { " · on \($0.name)" } ?? ""
+            let ranFrom: String = run.ranFrom.map { " · from \($0)" } ?? ""
+            Text("\(run.model) · \(run.engine)\(onMachine)\(ranFrom)")
                 .lineLimit(1).frame(width: 260, alignment: .leading)
             let what = run.stopped != nil ? "Stopped part way" + (run.note.map { " · \($0)" } ?? "") : run.note ?? run.recipe
             Text(what).lineLimit(1).foregroundStyle(run.note == nil && run.stopped == nil ? .secondary : .primary)
@@ -317,9 +319,11 @@ struct StandardRunsView: View {
                 Text("\(size.asked.formatted())-token prompt: \(counted)" + (size.fits ? " ✓" : " ⚠"))
                     .font(.sized(.callout)).foregroundStyle(.secondary)
             }
-            Text("Answers " + (run.stop == "enforced" ? "held to their length by the engine" : "asked for; short ones left out")
-                 + (run.shortAnswers.isEmpty ? "" : " (" + run.shortAnswers.sorted { $0.key < $1.key }.map { "\($0.value) left out of \($0.key)" }.joined(separator: ", ") + ")")
-                 + (run.overNetwork ? ". Times include the trip over the network" : ""))
+            let held: String = run.stop == "enforced" ? "held to their length by the engine" : "asked for; short ones left out"
+            let leftOut: [String] = run.shortAnswers.sorted { $0.key < $1.key }.map { "\($0.value) left out of \($0.key)" }
+            let short: String = leftOut.isEmpty ? "" : " (\(leftOut.joined(separator: ", ")))"
+            let trip: String = run.overNetwork ? ". Times include the trip over the network" : ""
+            Text("Answers \(held)\(short)\(trip)")
                 .font(.sized(.callout)).foregroundStyle(.secondary)
             if !run.gate.isEmpty {
                 Text("Before it ran").font(.sized(.callout).weight(.semibold)).padding(.top, 6)
