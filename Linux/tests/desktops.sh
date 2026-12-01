@@ -16,6 +16,8 @@ fail() { echo "FAILED: $1" >&2; [ -f "$work/said.txt" ] && sed 's/^/    /' "$wor
 tools=$work/bin
 mkdir -p "$tools"
 for tool in sh dirname tr sed grep cat; do ln -s "$(command -v $tool)" "$tools/$tool"; done
+# Qt's qml tool is a stand-in too, so the answer is the same whether or not this machine has Qt.
+printf '#!/bin/sh\nexit 0\n' > "$tools/qml6"; chmod 755 "$tools/qml6"
 manager() { # the one package manager this "system" has
     rm -f "$tools/apt-get" "$tools/dnf" "$tools/pacman" "$tools/zypper"
     printf '#!/bin/sh\nexit 0\n' > "$tools/$1"; chmod 755 "$tools/$1"
