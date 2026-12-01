@@ -8,7 +8,7 @@ It also hears from your coding agents (oh-my-pi, Claude Code, Codex, GitHub Copi
 
 Tokenmeter's service runs on every machine you want to see, and the services that belong together form a **mesh**: the window you open on any one of them shows them all. Machines on the same network find each other, a new one is installed over SSH from one that has it, and updates pass from machine to machine.
 
-It runs on **macOS** (menu bar app) and **Linux** (KDE app and Plasma widget). A machine without a desktop, such as an inference server or an NVIDIA DGX Spark, runs the service alone.
+It runs on **macOS** (menu bar app) and **Linux** (a window and a notification area icon on any desktop, plus a widget on KDE Plasma). A machine without a desktop, such as an inference server or an NVIDIA DGX Spark, runs the service alone.
 
 ![Tokenmeter's Monitor on a Mac](docs/images/mac-monitor.png)
 
@@ -220,7 +220,7 @@ Your agents can ask it too: Tokenmeter is an [MCP server](docs/wiki/MCP-Server.m
 
 **macOS** (Apple silicon, macOS 14 or later): build it from a clone with `./build-library-app.sh`. There is no published release yet; once there is one, its DMG will be under [Releases](https://github.com/tokenmeter1/Tokenmeter/releases). The app installs Tokenmeter's service, which does the watching (counting, proxies, agent reports, MCP, alerts) whether the window is open or not, as on Linux. A Mac without a screen takes the service package alone. [More →](docs/wiki/Install-macOS.md)
 
-**Linux** (KDE Plasma 6): run the installer from a clone (there is no published release yet; once there is one, its Flatpak will be under [Releases](https://github.com/tokenmeter1/Tokenmeter/releases)):
+**Linux** (KDE Plasma 6; [other desktops](docs/wiki/Install-Linux.md#other-desktops-gnome-xfce-cinnamon-and-the-rest) get the window and the icon): run the installer from a clone (there is no published release yet; once there is one, its Flatpak will be under [Releases](https://github.com/tokenmeter1/Tokenmeter/releases)):
 
 ```sh
 git clone https://github.com/tokenmeter1/Tokenmeter.git

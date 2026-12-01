@@ -348,6 +348,10 @@ jobs:
         # A stand-in collector: nothing is sent until the export is on, then the figures of /metrics arrive under the
         # same names with the headers given, a refusal is told, and switching it off stops the sending.
         run: sh Linux/tests/otlp.sh .build/release/tokenmeter
+      - name: Desktops other than Plasma
+        # The installer's check against stand-in folders of Qt, package managers and desktops: the missing parts of
+        # Qt are named with the command that brings them, GNOME's extension is named, nothing is installed.
+        run: sh Linux/tests/desktops.sh
       - name: The idle service stays within its budget
         # Processor time, wake-ups, open files and memory of a service with nothing to watch, over a minute.
         # The stand-in engines of the steps above are stopped first: with them it has work to do.

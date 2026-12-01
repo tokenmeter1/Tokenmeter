@@ -3,8 +3,8 @@
 On Linux, Tokenmeter has four parts:
 
 - **The `tokenmeter` service** watches the servers, counts tokens and answers on `http://127.0.0.1:7733`. It runs as a systemd user unit and starts at login.
-- **The app**, a window with the Monitor, Usage, Performance, Gizmo, Engines and Settings pages. It follows your Plasma colour scheme.
-- **The notification area icon**, the gauge in the system tray, with a menu of the servers and their speed. It starts at login and works on any desktop with a StatusNotifierItem tray, not only Plasma.
+- **The app**, a window with the Monitor, Usage, Performance, Gizmo, Engines and Settings pages. It wears the Machine Room's colours on every desktop.
+- **The notification area icon**, the gauge in the system tray, with a menu of the servers and their speed. It starts at login and works on any desktop with a StatusNotifierItem tray, not only Plasma (see [Other desktops](#other-desktops-gnome-xfce-cinnamon-and-the-rest)).
 - **The Plasma 6 widget**, a gauge for the system tray or a panel, with a fuller popup (charts, GPU and memory, Gizmo).
 
 ![The Linux app](../images/linux-monitor.png)
@@ -34,8 +34,16 @@ Flatpak fetches the KDE runtime from Flathub the first time.
 |---|---|
 | Fedora | `sudo dnf install qt6-qtdeclarative-devel` |
 | Arch, Manjaro | `sudo pacman -S qt6-declarative` |
-| Debian, Ubuntu, KDE neon | `sudo apt install qml-qt6 qml6-module-qtquick-controls qml6-module-qtquick-layouts` |
-| openSUSE | `sudo zypper install qt6-declarative-tools` |
+| Debian, Ubuntu, KDE neon | `sudo apt install qml-qt6 qml6-module-qtquick qml6-module-qtquick-controls qml6-module-qtquick-layouts qml6-module-qtquick-templates qml6-module-qtquick-window qml6-module-qtqml-workerscript qml6-module-qtcore qml6-module-qt-labs-settings` |
+| openSUSE | `sudo zypper install qt6-declarative-tools qt6-declarative-imports` |
+
+Plasma has most of this already; other desktops usually have none of it. Debian and Ubuntu split Qt into a package for each part, which is why their line is long. If you're not sure what your system has, ask the installer, which installs nothing with `--check`:
+
+```sh
+Linux/install.sh --check
+```
+
+It names the parts of Qt that are missing with the command that installs them, and says whether your desktop shows app icons in its notification area. After a normal install it says the same when the window couldn't open yet.
 
 **For Tokenmeter's icon in the task bar,** also install CMake and a C++ compiler (`cmake gcc-c++` on Fedora, `cmake gcc` on Arch, `cmake g++ qt6-declarative-dev qt6-base-dev` on Debian and Ubuntu). `install.sh` then compiles a small Qt window that names itself after Tokenmeter's menu entry. Without them the window opens with Qt's `qml` tool, which works the same but shows a generic icon in the task bar.
 
@@ -95,6 +103,17 @@ Linux/install.sh --service-only
 Or take the service package from [Releases](https://github.com/tokenmeter1/Tokenmeter/releases), `tokenmeter-service-<version>-linux-x86_64.tar.gz` (or `-aarch64`), which holds the service and this installer and nothing else; its `install.sh` installs the service without being told to.
 
 It keeps running after you log out, and other machines can read it right away (`--local-only` keeps it to itself). Then add the machine on the **Mesh** page of your Mac or desktop, or run `tokenmeter join <address of one of your machines>` on it and allow it there (see [The mesh](Mesh.md)). Release downloads come for `x86_64` and `aarch64`. A machine that already runs Tokenmeter can also do all of this for you over SSH: see [Installing on another machine](Mesh.md#installing-on-another-machine).
+
+## Other desktops (GNOME, Xfce, Cinnamon and the rest)
+
+Tokenmeter is built on Plasma, but only the widget belongs to it. The service, the window and the notification area icon are plain Qt, so they run on other desktops with the packages above.
+
+- **The window** looks the same everywhere: it brings its own colours and controls.
+- **The notification area icon** takes the widget's place. Xfce, Cinnamon, MATE, LXQt, Budgie and COSMIC show it once their panel has a tray (most do from the start). **GNOME** shows app icons in its top bar only with the *AppIndicator and KStatusNotifierItem Support* extension: Ubuntu has it switched on, while on Fedora, Debian and Arch you install `gnome-shell-extension-appindicator`, log out and in, and switch it on in the Extensions app. Then run `tokenmeter-app --tray`. The installer tells you when nothing shows the icon yet.
+- **The Plasma widget** is not installed where there is no Plasma.
+- **Alerts** arrive as the desktop's own notifications through `notify-send`.
+
+How far this has been tried: on Ubuntu 24.04 without Plasma, every page of the window opens with the packages above and Qt has no complaints. On a real GNOME, Xfce or COSMIC session nothing has been tried yet, so if something looks wrong there, [open an issue](https://github.com/tokenmeter1/Tokenmeter/issues) with what `Linux/install.sh --check` says.
 
 ## After installing
 
