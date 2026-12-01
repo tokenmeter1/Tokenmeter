@@ -243,6 +243,7 @@ Tokenmeter is published as [GitHub releases](https://github.com/tokenmeter1/Toke
 | A Mac with Apple silicon, macOS 14 or later | `Tokenmeter-<version>.dmg` | the app, which installs the service |
 | Linux with a desktop, x86_64 | `Tokenmeter-<version>-linux-x86_64.flatpak` or `Tokenmeter-<version>-linux-x86_64.tar.gz` | the window, the icon, the Plasma widget and the service |
 | Linux with a desktop, Arm (aarch64) | `Tokenmeter-<version>-linux-aarch64.tar.gz` | the same, for Arm |
+| An Android phone or tablet | `Tokenmeter-<version>-android.apk` | the read-only viewer of your mesh ([Android/](Android/README.md)) |
 | A machine without a desktop (an inference server, a DGX Spark, a headless Mac) | `tokenmeter-service-<version>-<linux-x86_64, linux-aarch64 or macos-arm64>.tar.gz` | the service alone, with a `.sha256` beside it to check the download |
 
 Once one machine runs Tokenmeter, you rarely need to download again: the service updates itself, and the machines of a mesh pass updates to each other ([Updates](#updates)). A machine can also install Tokenmeter on another over SSH, from its **Mesh** page or with `tokenmeter mesh install user@machine`.
@@ -270,7 +271,7 @@ Made for KDE Plasma 6; [other desktops](docs/wiki/Install-Linux.md#other-desktop
 
 **Windows** (10 and 11): the service alone, built with Swift for Windows by `Windows\build.ps1` and installed by `Windows\install.ps1`, and watched from your Mac or Linux desktop as another machine of its mesh. There is no Windows download yet, and it has been compiled on very few machines. [More →](docs/wiki/Windows.md)
 
-**Phones.** Every machine serves a read-only web dashboard at `/view/`; see [Phones, tablets and the web](#phones-tablets-and-the-web). The Android app is built from source with `Android/build.sh` ([Android/](Android/README.md)).
+**Phones.** Every machine serves a read-only web dashboard at `/view/`; see [Phones, tablets and the web](#phones-tablets-and-the-web). The Android app is `Tokenmeter-<version>-android.apk` on the release page: copy it to the phone and open it ([Android/](Android/README.md)).
 
 **Intel Arc** cards and the Arc graphics in Core Ultra processors are read on Linux, next to NVIDIA and AMD: clock, power, what holds the card back, and each server's share of it. It is untested on real cards, so reports are welcome. [More →](docs/wiki/Intel-Arc.md)
 
@@ -291,7 +292,7 @@ Useful scripts for contributors:
 - `scripts/package.sh` (Mac DMG and Mac service package), `scripts/package-linux.sh`, `scripts/package-flatpak.sh` and `scripts/package-service.sh` build the release files into `dist/`.
 - `scripts/package-linux-arm64.sh` builds the Arm (aarch64) Linux packages for a DGX Spark on an ordinary x86_64 PC, in Swift's arm64 Docker image under QEMU (`--service-only` for the service package alone).
 - `scripts/release.sh dist` makes the tag and the GitHub release from those files and uploads them (`--dry-run` and `--draft` to look first); run it again from another machine to add its packages to the same release.
-- `Android/build.sh` builds the Android viewer app with the Android SDK's own tools.
+- `Android/build.sh` builds the Android viewer app with the Android SDK's own tools, and puts a copy for the release in `dist/` (`Tokenmeter-<version>-android.apk`).
 
 [Development →](docs/wiki/Development.md)
 
