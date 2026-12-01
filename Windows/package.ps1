@@ -14,7 +14,7 @@
 #   dotnet tool install --global wix --version 5.0.2
 # (the Util extension it also needs is added the first time this runs).
 #
-#   -Version 0.9.16   the version written into the MSI and its name (default: App\StatusJSON.swift's, which is the
+#   -Version 0.9.17   the version written into the MSI and its name (default: App\StatusJSON.swift's, which is the
 #                     version the service itself reports)
 #   -Out <folder>     where the MSI goes (default: dist)
 param([string]$Version, [string]$Out)
@@ -35,7 +35,7 @@ if (-not $Version) {
     $Version = $line.Matches[0].Groups[1].Value
 }
 $Version = $Version.TrimStart("v")
-if ($Version -notmatch '^\d+\.\d+\.\d+$') { Write-Host "$Version isn't a version such as 0.9.16."; exit 1 }
+if ($Version -notmatch '^\d+\.\d+\.\d+$') { Write-Host "$Version isn't a version such as 0.9.17."; exit 1 }
 
 if (-not (Get-Command wix -ErrorAction SilentlyContinue)) {
     Write-Host "WiX Toolset isn't installed, or isn't in PATH. Install it once with:"
