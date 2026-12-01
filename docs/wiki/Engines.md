@@ -27,10 +27,10 @@ Servers on their usual ports are found by themselves, however you started them. 
 
 Do this for a server on another port, on another machine, or one that needs an API key.
 
-- **Mac:** in the sidebar's **Engines** section, press **+**. Choose the type, a name, the server address and port, and an API key if needed. A Kapitsa engine also takes its data folder if you set `KAPITSA_HOME`. Hover over an engine to edit or delete it.
+- **Mac:** in the sidebar's **Machines** section, press **+**. Choose the type, a name, the server address and port, and an API key if needed. A Kapitsa engine also takes its data folder if you set `KAPITSA_HOME`. The engine appears under **This Mac**; hover over it to edit or delete it.
 - **Linux:** open the **Engines** page and press **Add Engine…**.
 
-Click an engine in the sidebar to see Usage for that server only.
+Click an engine in the sidebar to see Usage for that server only. Engines are listed under their machine in the sidebar's **Machines** section (since 0.9.8): this computer's under "This Mac" or "This PC", and the ones saved on another machine's Tokenmeter under that machine, where they can be looked at but not changed.
 
 ## Watching a server on another machine
 

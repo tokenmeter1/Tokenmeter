@@ -10,6 +10,8 @@ Column {
     property string value: ""
     property color tint: palette.highlight
     spacing: 5
+    Accessible.role: Accessible.ProgressBar
+    Accessible.name: title + (value !== "" ? ": " + value : ": " + Math.round(Math.max(0, Math.min(1, fraction)) * 100) + "%")
     // The share drawn, which glides to a new value. It is the share and not the bar's width that moves, so
     // a layout change (the window resized, a card added beside) redraws the bar at once rather than sliding,
     // and a meter shows its first value without growing from zero.

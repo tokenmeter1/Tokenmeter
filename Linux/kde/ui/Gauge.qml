@@ -8,6 +8,8 @@ Canvas {
     property color ink: "white"
     property bool active: true
     implicitWidth: 22; implicitHeight: 22
+    // An ornament: what it shows is said in words beside it.
+    Accessible.ignored: true
     opacity: active ? 1 : 0.55
 
     onLevelChanged: requestPaint()

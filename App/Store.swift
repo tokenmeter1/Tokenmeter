@@ -52,7 +52,7 @@ enum SidebarItem: Hashable {
     /// An engine saved on another machine's Tokenmeter: that machine's address as it was added, and the
     /// engine's id there.
     case remoteEngine(machine: String, id: String)
-    /// A machine of the Servers section: "here" for this Mac, else the address it was added by under Other Machines.
+    /// A machine of the Machines section: "here" for this Mac, else the address it was added by under Other Machines.
     case server(String)
 }
 
@@ -67,7 +67,7 @@ final class AppStore: ObservableObject {
     @Published var engine: UUID? { didSet { if engine != nil { remoteEngine = nil; server = nil } } }
     /// An engine saved on another machine, whose read-only page the main window shows instead; nil for none.
     @Published var remoteEngine: RemoteEngine? { didSet { if remoteEngine != nil { server = nil } } }
-    /// The machine of the Servers section whose page the main window shows instead ("here" or an address); nil for none.
+    /// The machine of the Machines section whose page the main window shows instead ("here" or an address); nil for none.
     @Published var server: String?
 
     struct RemoteEngine: Hashable {

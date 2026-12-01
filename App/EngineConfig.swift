@@ -128,7 +128,7 @@ enum EngineKind: String, Codable, CaseIterable, Identifiable {
     }
 }
 
-/// One inference engine the user added in the sidebar's Engines section.
+/// One inference engine the user added in the sidebar's Machines section.
 struct EngineConfig: Codable, Identifiable, Equatable {
     var id = UUID()
     var kind: EngineKind
@@ -223,33 +223,65 @@ final class EngineConfigStore: ObservableObject, MirroredStore {
 #if canImport(SwiftUI) && !TOKENMETER_SERVICE
 // MARK: - Sidebar
 
-/// The sidebar's Engines section: a + in the header and one row per saved engine with edit and delete on
-/// hover, then the engines saved on other machines' Tokenmeters, marked as theirs and without either. The
-/// sheet and the delete confirmation they open are attached outside the list by `engineSheets()`.
-struct EnginesSection: View {
+/// The sidebar's Machines section: this Mac first, then every machine added under Other Machines, each with a dot
+/// that says whether it answers. A machine opens to show the engines saved on it: this Mac's own, which can be
+/// edited and deleted here, and for another machine the ones its Tokenmeter lists, which are only to look at.
+/// This Mac starts open and the others shut, so a mesh of many machines stays a short list; which were opened or
+/// shut since is kept. The section itself folds at its heading, like every section of the sidebar.
+struct MachinesSection: View {
     @ObservedObject var store = EngineConfigStore.shared
     @ObservedObject var fleet = FleetStore.shared
+    /// The machines that are not as they start out ("here" or the address a machine was added by), one per line.
+    @AppStorage("sidebarMachinesFlipped", store: Prefs.defaults) private var flipped = ""
+
+    private func isOpen(_ machine: String) -> Binding<Bool> {
+        let usual = machine == "here"
+        return Binding(get: { flipped.components(separatedBy: "\n").contains(machine) != usual },
+                       set: { open in
+                           var names = flipped.components(separatedBy: "\n").filter { !$0.isEmpty && $0 != machine }
+                           if open != usual { names.append(machine) }
+                           flipped = names.joined(separator: "\n")
+                       })
+    }
 
     var body: some View {
         Section {
-            if store.engines.isEmpty && fleet.sharedEngines.isEmpty {
-                Text("No engines yet").font(.sized(.callout)).foregroundStyle(.secondary)
+            DisclosureGroup(isExpanded: isOpen("here")) {
+                if store.engines.isEmpty {
+                    Text("No engines yet").font(.sized(.callout)).foregroundStyle(.secondary)
+                }
+                ForEach(store.engines) { engine in
+                    // The tag must stay the outermost modifier, or the row can't be selected (see MainWindow.row).
+                    EngineRow(engine: engine,
+                              onEdit: { store.editing = .init(original: engine) },
+                              onDelete: { store.deleting = engine })
+                        .tag(SidebarItem.engine(engine.id))
+                }
+            } label: {
+                MachineRow(title: "This Mac", online: true, engines: store.engines.count, help: StatusReport.machineName)
+                    .tag(SidebarItem.server("here"))
             }
-            ForEach(store.engines) { engine in
-                // The tag must stay the outermost modifier, or the row can't be selected (see MainWindow.row).
-                EngineRow(engine: engine,
-                          onEdit: { store.editing = .init(original: engine) },
-                          onDelete: { store.deleting = engine })
-                    .tag(SidebarItem.engine(engine.id))
-            }
-            // The engines saved on the other machines watched from here: listed, never edited or deleted here.
-            ForEach(fleet.sharedEngines) { shared in
-                RemoteEngineRow(shared: shared)
-                    .tag(SidebarItem.remoteEngine(machine: shared.machine, id: shared.engine.id))
+            ForEach(fleet.peers) { peer in
+                let engines = fleet.sharedEngines.filter { $0.machine == peer.address }
+                let row = MachineRow(title: peer.report?.host ?? peer.address, online: peer.isOnline, engines: engines.count,
+                                     help: peer.address + (peer.isOnline ? "" : " · not answering"))
+                if engines.isEmpty {
+                    row.tag(SidebarItem.server(peer.address))
+                } else {
+                    // The engines saved on that machine: listed, never edited or deleted here.
+                    DisclosureGroup(isExpanded: isOpen(peer.address)) {
+                        ForEach(engines) { shared in
+                            RemoteEngineRow(shared: shared)
+                                .tag(SidebarItem.remoteEngine(machine: shared.machine, id: shared.engine.id))
+                        }
+                    } label: {
+                        row.tag(SidebarItem.server(peer.address))
+                    }
+                }
             }
         } header: {
             HStack {
-                Text("Engines")
+                Text("Machines")
                 Spacer()
                 Button { store.editing = .init(original: nil) } label: { Image(systemName: "plus") }
                     .buttonStyle(.borderless)
@@ -257,6 +289,27 @@ struct EnginesSection: View {
                     .accessibilityLabel("Add Engine")
             }
         }
+    }
+}
+
+/// A machine's row in the sidebar: its name, and a dot that says whether it answers.
+private struct MachineRow: View {
+    let title: String
+    let online: Bool
+    let engines: Int
+    let help: String
+
+    var body: some View {
+        HStack(spacing: 2) {
+            Label(title, systemImage: "server.rack").lineLimit(1).truncationMode(.tail)
+            Spacer(minLength: 4)
+            Circle().fill(online ? Tone.green : Color.secondary.opacity(0.5)).frame(width: 7, height: 7)
+                .accessibilityHidden(true)
+        }
+        .contentShape(Rectangle())
+        .help(help)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(title), machine, \(online ? "online" : "not answering"), \(engines == 1 ? "1 engine" : "\(engines) engines")")
     }
 }
 

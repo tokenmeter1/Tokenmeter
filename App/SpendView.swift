@@ -12,6 +12,16 @@ struct SpendByKeyCard: View {
     @State private var capKey = ""
     @State private var capDollars = ""
 
+    /// Under the table: how the prices are known, what a key is, and this week's price changes. Put together in
+    /// steps, since as one expression the compiler gave up on it.
+    private var footnote: String {
+        var text = answer.map { $0.priced + " " } ?? ""
+        text += "A key is LiteLLM's alias for it, or a fingerprint of it (the Engine Proxy never keeps the key itself); other requests count under their client's name."
+        let changes = answer?.priceChanges ?? []
+        if !changes.isEmpty { text += " Price changes this week: " + changes.joined(separator: "; ") + "." }
+        return text
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
@@ -116,9 +126,7 @@ struct SpendByKeyCard: View {
                 }
             }
             if let problem { Text(problem).font(.sized(.caption)).foregroundStyle(Tone.red) }
-            Text((answer.map { $0.priced + " " } ?? "")
-                 + "A key is LiteLLM's alias for it, or a fingerprint of it (the Engine Proxy never keeps the key itself); other requests count under their client's name."
-                 + ((answer?.priceChanges ?? []).isEmpty ? "" : " Price changes this week: " + (answer?.priceChanges ?? []).joined(separator: "; ") + "."))
+            Text(footnote)
                 .font(.sized(.caption)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)

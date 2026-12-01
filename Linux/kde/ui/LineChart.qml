@@ -20,6 +20,10 @@ Item {
     property bool checkable: false
     signal toggled(string id, bool shown)
     readonly property var drawn: series.filter(function (s) { return s.shown !== false })
+    // What the chart shows ("GPU load over time"), said before its summary to a screen reader.
+    property string about: ""
+    Accessible.role: Accessible.Chart
+    Accessible.name: (about !== "" ? about + ". " : "Chart. ") + Format.saidLines(drawn, suffix)
     // The legend wraps onto more rows as lines are added, and the chart grows by them rather than shrinking.
     implicitHeight: 180 + (legend.visible ? Math.max(0, legend.height - 14) : 0)
 

@@ -244,6 +244,13 @@ jobs:
       - name: Other machines, sharing the endpoint, and the Monitor's details
         # A second service stands in for another machine: shared from its settings, then watched from the first.
         run: sh Linux/tests/machines.sh .build/release/tokenmeter
+      - name: Stop the service and the stand-in servers of the steps above
+        # Every step from here starts its own services in homes of their own, and a fresh service finds whatever
+        # listens on this machine: left running, the stand-ins would show up as servers nobody added.
+        run: |
+          pkill -f 'Linux/tests/fake_' || true
+          pkill -f 'tokenmeter serve --port 7733' || true
+          sleep 2
       - name: The mesh
         # Four services stand in for four machines: asking to join and being allowed, being added, the list
         # passed on, a member read through another, Ignore and allowing after all, and being removed.

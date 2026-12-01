@@ -3,7 +3,7 @@ import Foundation
 import FoundationNetworking
 #endif
 
-/// Kapitsa servers on another machine, added in the Engines section by address (on Linux, every Kapitsa engine:
+/// Kapitsa servers on another machine, added in the Machines section by address (on Linux, every Kapitsa engine:
 /// Kapitsa runs on Apple silicon only).
 ///
 /// `KapitsaEngine` reads a server through its control socket and log, which exist only on the machine it runs on.

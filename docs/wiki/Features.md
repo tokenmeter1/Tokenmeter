@@ -89,11 +89,11 @@ Insights is what Tokenmeter notices on its own. It learns each model's normal on
 
 A saved engine's page has a **Telemetry** tab: every figure Tokenmeter could read from that engine, its dot, where it comes from, and what would switch on the ones that are missing.
 
-## Servers
+## Machines
 
 ![Servers](../images/linux-servers.png)
 
-Under Engines in the sidebar: this computer first ("This Mac" or "This PC"), then each machine of the mesh (and any other added on the Mesh page), with a green dot while it answers. Click one for its page:
+The sidebar has three groups: the pages, **Machines** and **App** (since 0.9.8; before, engines and machines had a group each, called Engines and Servers). Under Machines: this computer first ("This Mac" or "This PC"), then each machine of the mesh (and any other added on the Mesh page), with a green dot while it answers. The arrow beside a machine opens it to show the engines saved on it; this computer starts open and the others shut, with the number of engines beside a shut one. Machines and App fold at their headings, and what you folded is remembered. Click a machine for its page:
 
 - **At a glance:** power, CPU, GPU, memory, temperature and free disk.
 - **Power:** watts now, split into CPU, GPU and (on Apple silicon) Neural Engine, a chart, energy today and on each of the last seven days, and its cost once you enter what a kilowatt-hour costs you.
@@ -363,7 +363,7 @@ Every building has a label: the model, then one line with only what the engine r
 
 Labels never cover each other. Each hangs on a line from its own building and takes the nearest free place; where there is none on its side of the building it steps to the other side. Labels stay on the campus and keep off Gizmo's line in the corner, the machines' names, the "slowing down" chips and the buttons.
 
-**Zoom and look around.** The buttons in the bottom right corner of the campus zoom in and out (up to 400%), and Fit shows the whole campus again. You can also use Ctrl and the scroll wheel on Linux, a pinch on a Mac trackpad, or the + and − keys after clicking the campus (0 fits it). While zoomed in, arrow buttons appear: they, the arrow keys and dragging the ground move left, right, up and down. On Linux the scroll wheel or two fingers on the touchpad move about too. Labels keep their size as you zoom in, so a crowded campus gets room, and the power yard's names for its panels and turbines appear once they fit. The **?** button opens the legend of what is exact on the campus; it stays folded or open as you leave it. Reset layout is beside it once you have moved something.
+**Zoom and look around.** The buttons in the bottom right corner of the campus zoom in and out (up to 400%), and Fit shows the whole campus again. You can also use Ctrl and the scroll wheel on Linux, a pinch on a Mac trackpad, or the + and − keys after clicking the campus (0 fits it). While zoomed in, arrow buttons appear: they, the arrow keys and dragging the ground move left, right, up and down. On Linux the scroll wheel or two fingers on the touchpad move about too. Labels keep their size as you zoom in, so a crowded campus gets room, and the power yard's names for its panels and turbines appear once they fit. The **?** button opens the legend: what is exact on the campus, how to move around it and (since 0.9.8) what the drawing stands for, which used to stand under the campus. It stays folded or open as you leave it. Reset layout is beside it once you have moved something.
 
 Colours are states, never engine kinds: violet while a request is being answered, green for healthy and quiet, blue for a model loading and for data moving, amber for something that wants attention, red for something serious and grey for an engine that isn't running or whose activity can't be seen.
 
@@ -393,7 +393,11 @@ Click a machine's tower or its ground for the machine's drawer instead: the engi
 
 ### Live activity
 
+Above the campus, the lenses and switches have a row of their own and what is running is said in one line under it (since 0.9.8; in a narrow window the end of the line is cut and hovering says all of it).
+
 Beside the campus (under it in a narrow window) is a feed of what changed, newest first: requests starting and finishing, a queue forming or clearing, a model loading or unloading, a server going quiet or coming back, and anything the Doctor finds. The lines use the campus's colours, and clicking one opens the drawer of the building it happened at. Only engines that count their requests raise request lines; for the others the feed says nothing rather than guess. It fills whether the page is open or not.
+
+Since 0.9.8 the feed beside the campus is a narrow rail unless the window is wide enough for both (a page of 1,250 points or more): a dot for each of the latest lines, in its colour, that says what happened and when on hover and opens the building's drawer on a click. The arrow at the top of the rail opens the list, the arrow in the list's heading folds it again, and what you chose is remembered. At the default window size the campus is about three quarters larger than before.
 
 ### Inside a building
 
@@ -484,6 +488,12 @@ On Linux, Tokenmeter's icon in the notification area shows the gauge, with each 
 Servers added by hand, with buttons to see their usage, edit or remove them. See [Engines](Engines.md).
 
 ![Engines page on Linux](../images/linux-engines.png)
+
+## Keyboard and screen readers
+
+Since 0.9.8 the parts every page is built from say what they are to a screen reader (Orca on Linux, VoiceOver on the Mac): a figure is read with its caption ("Total Throughput: 218.1 tok/s", or that it is not known and why), a table row as its headings and cells, a meter with its value, and a chart as one sentence, such as *GPU load over time. 3 lines. tower: now 62%, between 20 and 90%.* The Machine Room's campus is described in words too: what is running, each machine, then each building with the line its label carries.
+
+**Tab** goes through the sidebar and then the page, and the control it has reached wears a ring in the Room's blue. In the sidebar the arrow keys move between rows and, on a machine, Right opens its engines and Left folds them. The Machine Room's lenses, Work and Wire, Motion, the zoom buttons and the activity rail's arrow are reached with Tab and pressed with Space or Return. Not every control of every page is named yet: the pages' own buttons and switches say their text, and a drawing other than the ones above may still be silent.
 
 ## Finding anything
 

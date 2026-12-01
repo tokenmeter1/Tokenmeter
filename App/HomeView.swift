@@ -45,7 +45,10 @@ struct HomeView: View {
                 }
                 let samples = span.samples(from: monitor)
                 HStack(alignment: .top, spacing: 14) {
-                    GPULoadChart(lines: GPULoad.lines(span: span.rawValue), span: span).frame(maxWidth: .infinity).card().gizmoFigure("monitor.gpuChart")
+                    let gpuLines = GPULoad.lines(span: span.rawValue)
+                    GPULoadChart(lines: gpuLines, span: span).frame(maxWidth: .infinity).card()
+                        .said("GPU load over time", Said.lines(gpuLines.map { (name: $0.name, values: $0.points.map(\.v)) }, unit: "%"))
+                        .gizmoFigure("monitor.gpuChart")
                     VStack(alignment: .leading, spacing: 10) {
                         TokenRiverSwitch(shown: $riverShown, by: $riverBy)
                         if riverShown {
@@ -697,6 +700,7 @@ private struct Stat: View {
                 }
             }
         }.frame(maxWidth: .infinity, alignment: .leading)
+        .saidFigure(title, value.map { $0 + (unit.map { " " + $0 } ?? "") })
     }
 }
 
@@ -714,6 +718,7 @@ private struct Bar: View {
                 Text(value).font(.sized(.caption).monospacedDigit()).fixedSize()
             }
         }
+        .saidFigure(title, value)
     }
 }
 

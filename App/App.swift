@@ -43,8 +43,7 @@ struct MainWindow: View {
             List(selection: selection) {
                 // Welcome has its row until it is closed or done, and while it is being looked at.
                 ForEach(Page.allCases.filter { $0.section == nil && ($0 != .welcome || store.welcomeShown || store.page == .welcome) }, id: \.self) { row($0) }
-                EnginesSection()
-                ServersSection()
+                MachinesSection()
                 ForEach(Page.sections, id: \.self) { section in
                     Section(section) {
                         ForEach(Page.allCases.filter { $0.section == section }, id: \.self) { row($0) }

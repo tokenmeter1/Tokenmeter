@@ -15,7 +15,14 @@ F.ComboBox {
         color: control.editable ? control.room.field : control.down ? Qt.rgba(232 / 255, 237 / 255, 247 / 255, 0.1)
              : control.hovered ? Qt.rgba(232 / 255, 237 / 255, 247 / 255, 0.06) : Qt.rgba(232 / 255, 237 / 255, 247 / 255, 0.03)
         border.width: 1
-        border.color: control.visualFocus || control.activeFocus && control.editable ? control.room.accent : Qt.rgba(232 / 255, 237 / 255, 247 / 255, 0.16)
+        border.color: control.activeFocus && control.editable ? control.room.accent : Qt.rgba(232 / 255, 237 / 255, 247 / 255, 0.16)
+        // The focus ring: plain to see when the control is reached with Tab.
+        Rectangle {
+            visible: control.visualFocus
+            anchors.fill: parent; anchors.margins: -3
+            radius: parent.radius + 3
+            color: "transparent"; border.width: 2; border.color: control.room.accent
+        }
     }
     popup.background: Rectangle {
         radius: 10

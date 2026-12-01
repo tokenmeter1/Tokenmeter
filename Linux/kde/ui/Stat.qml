@@ -20,6 +20,9 @@ Column {
     // A figure with nothing to say (a queue on an engine that never queues) is left out rather than dashed.
     visible: !(missing && availabilityState === "notApplicable")
     spacing: 3
+    // One thing to a screen reader: "Total throughput: 218.1 tok/s", or why the figure is missing.
+    Accessible.role: Accessible.StaticText
+    Accessible.name: title + ": " + (missing ? (availabilityState !== "" ? "not known, " + reason.label : "not known") : value + (unit !== "" ? " " + unit : ""))
 
     Label { text: title; font.pixelSize: Look.px(11); opacity: Look.dim(0.6) }
     Row {

@@ -80,6 +80,7 @@ struct TokenFlowChart: View {
 
     var body: some View {
         Canvas { context, size in draw(&context, size) }
+            .accessibilityLabel("Where the task's tokens went: what went in, how it was read, and what came out")
     }
 
     private func draw(_ context: inout GraphicsContext, _ size: CGSize) {

@@ -4,7 +4,7 @@ import QtQuick.Layouts
 import "Format.js" as Format
 import "Look"
 
-// One machine of the Servers section: this computer, or another one added under Other Machines, from the
+// One machine of the Machines section: this computer, or another one added under Other Machines, from the
 // figures its Tokenmeter reports (`GET /server`). Power, processor, graphics, memory, thermals, disk and network,
 // with charts over the Monitor's spans, what the machine is, and the inference servers running on it.
 Flickable {
@@ -455,12 +455,14 @@ Flickable {
                         }
                     }
                     LineChart {
+                        about: "Power over time"
                         Layout.fillWidth: true; implicitHeight: 150; visible: page.power !== null; coarse: page.coarse; suffix: " W"
                         series: [page.series("Total", page.tones.slate, "watts"), page.series("CPU", page.tones.blue, "cpuWatts"), page.series("GPU", page.tones.violet, "gpuWatts")]
                         placeholder: "Collecting…"
                     }
                     Label { text: "Energy by Day"; font.pixelSize: Look.px(11); opacity: Look.dim(0.6); visible: page.power !== null }
                     BarChart {
+                        about: "Energy by day"
                         Layout.fillWidth: true; implicitHeight: 110; visible: page.power !== null
                         bars: page.weekBars; plain: true; unit: " Wh"; tint: page.tones.indigo
                     }
@@ -496,6 +498,7 @@ Flickable {
                         Stat { title: "Clock"; value: Format.has(page.cpu.mhz) ? (page.cpu.mhz / 1000).toFixed(2) : "—"; unit: "GHz"; visible: Format.has(page.cpu.mhz) }
                     }
                     LineChart {
+                        about: "Processor use over time"
                         Layout.fillWidth: true; implicitHeight: 140; coarse: page.coarse; maximum: 100; suffix: "%"
                         series: [page.series("CPU", page.tones.blue, "cpu")]
                         placeholder: "Collecting…"
@@ -563,6 +566,7 @@ Flickable {
                         value: page.gpu ? page.gb(page.gpu.memoryUsedGB) + " of " + page.gb(total) : ""
                     }
                     LineChart {
+                        about: "GPU load over time"
                         Layout.fillWidth: true; implicitHeight: 140; coarse: page.coarse; maximum: 100; suffix: "%"; visible: page.gpu !== null
                         series: [page.series("GPU", page.tones.violet, "gpu")]
                         placeholder: "Collecting…"
@@ -711,6 +715,7 @@ Flickable {
                         value: page.gb(page.memory.swapUsedGB) + (page.memory.swapTotalGB ? " of " + page.gb(page.memory.swapTotalGB) : "")
                     }
                     LineChart {
+                        about: "Memory over time"
                         Layout.fillWidth: true; implicitHeight: 120; coarse: page.coarse; maximum: 100; suffix: "%"
                         series: [page.series("Memory", page.tones.pink, "memory")]
                         placeholder: "Collecting…"
@@ -748,6 +753,7 @@ Flickable {
                         text: "No temperature sensors can be read on this machine."
                     }
                     LineChart {
+                        about: "Temperature over time"
                         Layout.fillWidth: true; implicitHeight: 120; coarse: page.coarse; suffix: "°"
                         visible: Format.has(page.thermals.cpu) || Format.has(page.thermals.gpu)
                         series: [page.series("CPU", page.tones.blue, "cpuTemp"), page.series("GPU", page.tones.violet, "gpuTemp")]
@@ -775,6 +781,7 @@ Flickable {
                         Stat { title: "Write"; value: page.disk ? page.rate(page.disk.writeMBs) : "—" }
                     }
                     LineChart {
+                        about: "Disk over time"
                         Layout.fillWidth: true; implicitHeight: 120; coarse: page.coarse; suffix: ""
                         series: [page.series("Read MB/s", page.tones.blue, "read"), page.series("Write MB/s", page.tones.pink, "write")]
                         placeholder: "Collecting…"
@@ -897,6 +904,7 @@ Flickable {
                         }
                     }
                     LineChart {
+                        about: "Prefill helper traffic over time"
                         Layout.fillWidth: true; implicitHeight: 120; coarse: page.coarse; suffix: ""
                         series: [page.series("Received MB/s", page.tones.indigo, "received"), page.series("Sent MB/s", page.tones.lilac, "sent")]
                         placeholder: "Collecting…"
@@ -989,18 +997,21 @@ Flickable {
                 Label { text: "Timeline"; font.bold: true; font.pixelSize: Look.px(14) }
                 Label { text: "Throughput and requests"; font.pixelSize: Look.px(11); opacity: Look.dim(0.6) }
                 LineChart {
+                    about: "Throughput and requests"
                     Layout.fillWidth: true; implicitHeight: 110; coarse: page.coarse
                     series: [page.series("tok/s", page.tones.violet, "tps"), page.series("Requests", page.tones.blue, "requests")]
                     placeholder: "Collecting…"
                 }
                 Label { text: "Power"; font.pixelSize: Look.px(11); opacity: Look.dim(0.6); visible: page.power !== null }
                 LineChart {
+                    about: "Power"
                     Layout.fillWidth: true; implicitHeight: 90; coarse: page.coarse; suffix: " W"; visible: page.power !== null
                     series: [page.series("Watts", page.tones.indigo, "watts")]
                     placeholder: "Collecting…"
                 }
                 Label { text: "GPU"; font.pixelSize: Look.px(11); opacity: Look.dim(0.6); visible: page.gpu !== null }
                 LineChart {
+                    about: "GPU"
                     Layout.fillWidth: true; implicitHeight: 90; coarse: page.coarse; maximum: 100; suffix: "%"; visible: page.gpu !== null
                     series: [page.series("GPU", page.tones.violet, "gpu")]
                     placeholder: "Collecting…"

@@ -3,6 +3,8 @@ import Foundation
 /// What the Windows service reads from Windows' own commands, and the socket calls' plain helpers.
 extension Tests {
     static func windowsReaders() {
+        // The readers live with the service (Linux/); the Mac's checks are built from App/ alone.
+        #if !os(macOS)
         let table = "\"System Idle Process\",\"0\",\"Services\",\"0\",\"8 K\"\r\n\"llama-server.exe\",\"4121\",\"Console\",\"1\",\"20,971,520 K\"\r\n"
             + "\"ollama.exe\",\"88\",\"Console\",\"1\",\"1.048.576 K\"\r\n\"Image Name\",\"PID\"\r\n"
         let rows = table.split(whereSeparator: { $0.isNewline }).compactMap { WindowsText.processRow($0) }
@@ -43,5 +45,6 @@ extension Tests {
         expect(names.contains { $0.text.hasPrefix("127.") }, "this machine's addresses include its loopback")
         expect(!HostCalls.hostName().isEmpty, "and it has a name")
         expect(HostCalls.processID > 0, "and this process a number")
+        #endif
     }
 }

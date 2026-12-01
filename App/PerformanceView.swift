@@ -230,6 +230,8 @@ private struct SpeedTrendChart: View {
             ChartLegend(entries: zip(models, colors).map { ChartLegend.Entry(name: $0.0, color: $0.1) })
             Text("The typical request of each day, for the five most used models.").font(.sized(.caption)).foregroundStyle(.secondary)
         }
+        .said("Writing speed by day, in tokens a second",
+              Said.lines(models.map { model in (name: model, values: points.filter { $0.model == model }.sorted { $0.day < $1.day }.map(\.speed)) }))
     }
 }
 
@@ -254,6 +256,8 @@ private struct PromptLengthChart: View {
             .overlay { if timed.isEmpty { Text("No timed requests yet").font(.sized(.caption)).foregroundStyle(.secondary) } }
             Text("The typical request in each range of prompt tokens, with its wait for the first token.").font(.sized(.caption)).foregroundStyle(.secondary)
         }
+        .said("Writing speed by prompt length, in tokens a second",
+              Said.bars(timed.map { (label: $0.label + " prompt tokens", value: $0.group.typicalWrite ?? 0) }))
     }
 }
 

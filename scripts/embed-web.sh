@@ -61,7 +61,7 @@ painter() { # swift name, path, object, the object it imports, the names it hand
     for ((i = 0; i < ${#icons[@]}; i += 2)); do
         echo
         echo "    /// ${icons[i + 1]}"
-        echo "    static let ${icons[i]} = Data(base64Encoded: \"$(base64 -w0 "${icons[i + 1]}")\")!"
+        echo "    static let ${icons[i]} = Data(base64Encoded: \"$(base64 < "${icons[i + 1]}" | tr -d '\n')\")!"
     done
     painter campus Linux/kde/ui/CampusPainter.js Campus "" \
         "C tone rgba white black mix least point bounds projection stageHeight zoomed zoomClamped zoomAround zoomPanned zoomStep zoomMost buildingAt plotAt guidePlace guideHolds drawGizmo paint"

@@ -16,6 +16,8 @@ ColumnLayout {
     readonly property var counts: Format.coverage(rows)
     visible: shown.length > 0
     spacing: 5
+    Accessible.role: Accessible.StaticText
+    Accessible.name: title + ": " + counts.visible + " of " + counts.applicable + " figures visible"
 
     RowLayout {
         Layout.fillWidth: true

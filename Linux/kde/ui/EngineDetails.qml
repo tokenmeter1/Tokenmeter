@@ -164,7 +164,7 @@ Card {
                         Layout.fillWidth: true; Layout.alignment: Qt.AlignTop; spacing: 6
                         visible: spec.recent.length > 1
                         Label { text: "Acceptance rate, recent requests"; font.pixelSize: Look.px(12); font.weight: Font.Medium }
-                        Sparkline { Layout.fillWidth: true; values: spec.recent; maximum: 1; tint: details.tones.blue }
+                        Sparkline { about: "Acceptance rate, recent requests"; Layout.fillWidth: true; values: spec.recent; maximum: 1; tint: details.tones.blue }
                         Label {
                             font.pixelSize: Look.px(10); opacity: Look.dim(0.6)
                             readonly property var r: spec.recent
@@ -189,7 +189,7 @@ Card {
                     width: parent.width; spacing: 8
                     Title { text: "Decode Throughput" }
                     Row { spacing: 4; Big { id: decode; text: decodePanel.values.length ? decodePanel.values[decodePanel.values.length - 1].toFixed(1) : "—" } Label { text: "tok/s"; opacity: Look.dim(0.6); anchors.baseline: decode.baseline } }
-                    Sparkline { Layout.fillWidth: true; values: decodePanel.values }
+                    Sparkline { about: "Writing speed, recent requests"; Layout.fillWidth: true; values: decodePanel.values }
                     Label { text: "latest request; the line shows the last " + decodePanel.values.length; font.pixelSize: Look.px(10); opacity: Look.dim(0.6) }
                 }
             }
@@ -201,7 +201,7 @@ Card {
                     width: parent.width; spacing: 8
                     Title { text: "Prefill Throughput" }
                     Row { spacing: 4; Big { id: prefill; text: prefillPanel.values.length ? prefillPanel.values[prefillPanel.values.length - 1].toFixed(0) : "—" } Label { text: "tok/s"; opacity: Look.dim(0.6); anchors.baseline: prefill.baseline } }
-                    Sparkline { Layout.fillWidth: true; values: prefillPanel.values }
+                    Sparkline { about: "Prompt reading speed, recent requests"; Layout.fillWidth: true; values: prefillPanel.values }
                     Label { text: "latest request; the line shows the last " + prefillPanel.values.length; font.pixelSize: Look.px(10); opacity: Look.dim(0.6) }
                 }
             }
@@ -214,7 +214,7 @@ Card {
                     width: parent.width; spacing: 8
                     Title { text: "Time to First Token" }
                     Big { text: firstPanel.values.length ? Format.duration(firstPanel.values[firstPanel.values.length - 1]) : "—" }
-                    Sparkline { Layout.fillWidth: true; values: firstPanel.values }
+                    Sparkline { about: "Time to first token, recent requests"; Layout.fillWidth: true; values: firstPanel.values }
                     Row2 { visible: !!details.latest && details.latest.decodeMs > 0; label: "Decode elapsed"; value: details.latest ? details.ms(details.latest.decodeMs) : "" }
                     Row2 { visible: !!details.latest && Format.has(details.latest.totalMs); label: "Request total"; value: details.latest ? details.ms(details.latest.totalMs) : "" }
                 }

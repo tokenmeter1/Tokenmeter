@@ -71,6 +71,9 @@ extension Tests {
             store.ended(AgentLive.Item(kind: "step", agent: "pi", session: "s", name: "qwen", start: now, end: now, key: "k\(index)"))
         }
         equal(store.answer(now: now).recent.count, 200, "the last 200")
+        // The feed is the Linux service's (Linux/Endpoints.swift); the Mac's checks are built from App/ alone.
+        #if os(Linux)
         equal(StatusEndpoint.feedKeep("/agents/live"), 0, "live in the feed")
+        #endif
     }
 }

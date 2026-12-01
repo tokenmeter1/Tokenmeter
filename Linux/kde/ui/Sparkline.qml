@@ -8,6 +8,10 @@ Canvas {
     property color tint: Format.tones(palette.window).blue
     property real maximum: 0
     implicitHeight: 44
+    // What the line shows, said before its summary to a screen reader.
+    property string about: ""
+    Accessible.role: Accessible.Chart
+    Accessible.name: (about !== "" ? about + ". " : "Trend. ") + Format.saidLines([{ points: values.map(function (v) { return { v: v } }) }], "")
 
     onValuesChanged: requestPaint()
     onWidthChanged: requestPaint()

@@ -99,6 +99,8 @@ struct TokenRiverChart: View {
         GeometryReader { geometry in
             ZStack(alignment: .topLeading) {
                 Canvas { context, size in draw(&context, size) }
+                    .accessibilityLabel("Token river")
+                    .accessibilityValue(empty ? "Nothing flowing." : "Tokens written a second above the line and tokens read below it, for " + river.bands.map(\.name).joined(separator: ", ") + ".")
                 if empty {
                     Text(span == .minutes ? "Nothing flowing in the last five minutes" : "Nothing flowed in this span")
                         .font(.sized(.caption)).foregroundStyle(.secondary)

@@ -361,3 +361,23 @@ function versionBefore(a, b) {
     }
     return false
 }
+
+// For screen readers: a number said plainly, and a sentence that sums up a chart of lines ([{ name, points: [{ v }] }])
+// by each line's latest value and the range it moved in.
+function saidNumber(value) {
+    var size = Math.abs(value)
+    return size >= 100 ? value.toFixed(0) : size >= 10 ? value.toFixed(1) : String(Math.round(value * 100) / 100)
+}
+function saidLines(series, suffix) {
+    var parts = []
+    for (var i = 0; i < series.length; i++) {
+        var points = series[i].points || []
+        if (points.length === 0) continue
+        var low = Infinity, high = -Infinity
+        for (var j = 0; j < points.length; j++) { low = Math.min(low, points[j].v); high = Math.max(high, points[j].v) }
+        parts.push((series[i].name ? series[i].name + ": " : "") + "now " + saidNumber(points[points.length - 1].v) + suffix
+                   + ", between " + saidNumber(low) + " and " + saidNumber(high) + suffix)
+    }
+    if (parts.length === 0) return "No data yet."
+    return (parts.length === 1 ? "" : parts.length + " lines. ") + parts.join(". ") + "."
+}
