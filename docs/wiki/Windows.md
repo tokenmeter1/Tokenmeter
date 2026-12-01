@@ -6,7 +6,7 @@ Tokenmeter's **service** runs on Windows 10 and 11. There is no Tokenmeter windo
 
 ## Install it from a release
 
-From 0.9.15 a release can carry `Tokenmeter-<version>-windows-x64.msi`. Open it, or run `msiexec /i Tokenmeter-<version>-windows-x64.msi`. It installs for your account only and asks for no administrator rights: the service, Swift's runtime libraries and Microsoft's C++ runtime go to `%LOCALAPPDATA%\Tokenmeter`, and it starts the service and makes it start when you log in, just as `Windows\install.ps1` does (below). Nothing else needs to be installed on the PC.
+From 0.9.16 a release can carry `Tokenmeter-<version>-windows-x64.msi`. Open it, or run `msiexec /i Tokenmeter-<version>-windows-x64.msi`. It installs for your account only and asks for no administrator rights: the service, Swift's runtime libraries and Microsoft's C++ runtime go to `%LOCALAPPDATA%\Tokenmeter`, and it starts the service and makes it start when you log in, just as `Windows\install.ps1` does (below). Nothing else needs to be installed on the PC.
 
 - `msiexec /i Tokenmeter-<version>-windows-x64.msi LOCALONLY=1` keeps the service to the PC (as `-LocalOnly` does). Give it again with each new version, or the new one lets other machines read it again.
 - A newer MSI installs over the old one, and over a service that `install.ps1` installed.
@@ -44,7 +44,7 @@ The PC that built the service has Swift's own libraries. To run it on another PC
 
 ## Make the MSI (for a release)
 
-`Windows\build.ps1 -Msi` builds the service and packs it as `dist\Tokenmeter-<version>-windows-x64.msi` (`-arm64` on an Arm PC); `Windows\package.ps1` packs a service that is already built. The version is the one the service reports (`App\StatusJSON.swift`), or give another with `Windows\package.ps1 -Version 0.9.15`. It needs WiX Toolset 5, a .NET tool, installed once:
+`Windows\build.ps1 -Msi` builds the service and packs it as `dist\Tokenmeter-<version>-windows-x64.msi` (`-arm64` on an Arm PC); `Windows\package.ps1` packs a service that is already built. The version is the one the service reports (`App\StatusJSON.swift`), or give another with `Windows\package.ps1 -Version 0.9.16`. It needs WiX Toolset 5, a .NET tool, installed once:
 
 ```powershell
 winget install Microsoft.DotNet.SDK.8
