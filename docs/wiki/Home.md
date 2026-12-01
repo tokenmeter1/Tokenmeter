@@ -4,6 +4,7 @@ Tokenmeter watches the LLM inference servers on your computer, shows how fast th
 
 ## Getting it
 
+- [The latest release](https://github.com/tokenmeter1/Tokenmeter/releases/latest): the Mac DMG, the Linux tarballs and Flatpak, and the service alone for every platform
 - [Install on macOS](Install-macOS.md): the DMG, or building with the script
 - [Install on Linux](Install-Linux.md): the Flatpak, or `install.sh` on Fedora, Arch, Ubuntu and others
 - [Intel Arc](Intel-Arc.md): Arc cards and Core Ultra graphics on Linux, what is read and how to send a report

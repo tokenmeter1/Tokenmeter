@@ -2,8 +2,6 @@
 
 You need a Mac with Apple silicon and macOS 14 or later.
 
-> No release has been published yet, so for now build from a clone (see below and [Development](Development.md)). The download steps apply once the first release is under Releases.
-
 ## From the DMG
 
 1. Download `Tokenmeter-<version>.dmg` from [Releases](https://github.com/tokenmeter1/Tokenmeter/releases).
