@@ -90,7 +90,9 @@ PY
 # The result file: no server or note, times at midnight, its signature holds; a changed copy doesn't.
 curl -sf -D "$work/headers" "$url/bench/file?id=$id" > "$work/run.tmbench" || fail "no result file"
 grep -qi 'filename="tokenmeter-core-v2-' "$work/headers" || fail "the file has no name: $(cat "$work/headers")"
-! grep -q "18091\|first try\|localhost" "$work/run.tmbench" || fail "the file holds the server or the note"
+# The port only as a number of its own: timings are written to 17 digits, and 18091 turns up inside one about
+# one run in forty.
+! grep -qE '(^|[^0-9.])18091([^0-9.]|$)|first try|localhost' "$work/run.tmbench" || fail "the file holds the server or the note"
 curl -sf -X POST --data-binary @"$work/run.tmbench" $url/bench/check | field 'd["signature"], d["knownRecipe"]' \
     | grep -q "^('valid', True)$" || fail "the file's signature doesn't hold"
 python3 - "$work/run.tmbench" "$work/changed.tmbench" <<'PY'

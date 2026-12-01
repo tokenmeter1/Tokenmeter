@@ -11,7 +11,7 @@ import Foundation
 
 /// What a card shows.
 enum ShareKind: String, CaseIterable, Codable {
-    case room, speed, machine, server, usage, cloud, gizmo, topology, performance, doctor, battery, cup, standard, bench
+    case room, speed, machine, server, usage, cloud, gizmo, topology, performance, doctor, battery, cup, standard, bench, week
 
     var title: String {
         switch self {
@@ -29,6 +29,7 @@ enum ShareKind: String, CaseIterable, Codable {
         case .cup: return "Machine Cup"
         case .standard: return "Standard Run v1"
         case .bench: return "Standard Run"
+        case .week: return "Week in Review"
         }
     }
 }
@@ -715,6 +716,73 @@ enum ShareCards {
             ShareField(id: "chart", label: "Tokens by day chart", detail: "\(keys.count) days", on: true),
             ShareField(id: "table", label: "Top models", detail: "\(top.count)", on: true),
             ShareField(id: "modelNames", label: "Model names", detail: top.first.map { "Off: “\(SharePrivacy.modelAlias($0.key))”" } ?? "", on: true),
+            ShareField(id: "date", label: "Date", detail: "The day only", on: true),
+        ]
+        return finish(card, options, now: now, names: names)
+    }
+
+    // MARK: Week in review
+
+    /// The last seven days in one picture, made to be posted: tokens, the busiest model, tokens per watt-hour and
+    /// Gizmo's level, over a bar for each day. `usage` is `/usage`, `performance` is `/performance?range=last7Days`
+    /// and `gizmo` is `/gizmo`; a part that has nothing to say is left off.
+    static func week(usage: [String: Any], performance: [String: Any], gizmo: [String: Any], report: [String: Any]?,
+                     options: ShareOptions, now: Date = Date(), names: [String]) -> ShareCard {
+        let days = usage["days"] as? [String: [String: Any]] ?? [:]
+        let calendar = Calendar.current, today = calendar.startOfDay(for: now)
+        // Seven keys, oldest first, so a day with no use still gets its (empty) bar.
+        let keys = (0..<7).reversed().compactMap { calendar.date(byAdding: .day, value: -$0, to: today) }.map(dayKey)
+        func value(_ day: [String: Any], _ key: String) -> Double { number(day[key]) ?? 0 }
+        func total(_ key: String) -> Double { days[key].map { value($0, "prompt") + value($0, "output") } ?? 0 }
+        let tokens = keys.reduce(0) { $0 + total($1) }
+        let output = keys.reduce(0) { $0 + (days[$1].map { value($0, "output") } ?? 0) }
+        var models: [String: Double] = [:]
+        for key in keys {
+            for (name, count) in days[key]?["models"] as? [String: Any] ?? [:] { models[name, default: 0] += number(count) ?? 0 }
+        }
+        // Ties go to the name first in the alphabet, so the card reads the same each time it is made.
+        let busiest = models.filter { $0.value > 0 }.min { $0.value != $1.value ? $0.value > $1.value : $0.key < $1.key }
+        let perWattHour = number(performance["tokensPerWattHour"])
+        // "Level 5 · 48M of 60M · …" while there is a next level, "Top level: Name" at the top.
+        let levelDetail = string(gizmo["levelDetail"]) ?? "", levelTitle = string(gizmo["levelTitle"]) ?? ""
+        let level = levelDetail.components(separatedBy: " · ").first.flatMap { $0.hasPrefix("Level ") ? $0 : nil }
+            ?? (levelTitle.hasPrefix("Top level: ") ? "Top level" : nil)
+        let hero = (string(gizmo["heroDetail"]) ?? "").components(separatedBy: " · ")
+        let levelName = levelTitle.hasPrefix("Top level: ") ? String(levelTitle.dropFirst("Top level: ".count))
+            : hero.count > 1 && hero[1] != "Gizmo" ? hero[1] : ""
+
+        var card = ShareCard(kind: .week, title: ShareKind.week.title)
+        card.subject = "My week of local AI"
+        card.chips = [scopeChip(report)]
+        card.tiles = [ShareFigure(id: "tokens", label: "Tokens", value: compact(tokens), grade: "measured",
+                                  detail: "\(compact(output)) written")]
+        // A model's name can be long, so it gets a line of its own and not a tile made for a number.
+        if let busiest, options.shows("busiestModel") {
+            let share = tokens > 0 ? Int((busiest.value / tokens * 100).rounded()) : 0
+            card.lines = ["Busiest model: \(model(busiest.key, options)), \(compact(busiest.value)) tokens"
+                + (share > 0 && share <= 100 ? " (\(share)% of the week)" : "")]
+        }
+        if let perWattHour, perWattHour > 0 {
+            card.tiles.append(ShareFigure(id: "perWattHour", label: "Tokens per watt-hour", value: grouped(perWattHour),
+                                          grade: "calculated", detail: "this machine"))
+        }
+        if let level {
+            card.tiles.append(ShareFigure(id: "gizmoLevel", label: "Gizmo", value: level, detail: levelName))
+        }
+        let points = keys.map(total)
+        let top = points.max() ?? 0
+        if top > 0 {
+            card.series = ShareSeries(label: "Tokens by day", style: "bars", points: points, highlight: points.firstIndex(of: top))
+        }
+        card.span = "The last 7 days"
+        card.footer = string(gizmo["streakTitle"]).flatMap { $0.hasPrefix("0-day") ? nil : $0 } ?? card.span
+        card.fields = [
+            ShareField(id: "tokens", label: "Tokens", detail: compact(tokens), on: true),
+            ShareField(id: "busiestModel", label: "Busiest model", detail: busiest.map { compact($0.value) } ?? "none yet", on: true),
+            ShareField(id: "perWattHour", label: "Tokens per watt-hour", detail: perWattHour.map { grouped($0) } ?? "not measured", on: true),
+            ShareField(id: "gizmoLevel", label: "Gizmo's level", detail: level ?? "none yet", on: true),
+            ShareField(id: "chart", label: "Tokens by day chart", detail: "7 days", on: true),
+            ShareField(id: "modelNames", label: "Model names", detail: busiest.map { "Off: “\(SharePrivacy.modelAlias($0.key))”" } ?? "", on: true),
             ShareField(id: "date", label: "Date", detail: "The day only", on: true),
         ]
         return finish(card, options, now: now, names: names)

@@ -6,6 +6,11 @@
 # It needs the Swift toolchain for Windows (https://www.swift.org/install/windows, or
 # `winget install --id Swift.Toolchain -e`), which brings the Visual Studio build tools and the Windows SDK.
 # The service is left at .build\release\tokenmeter.exe; Windows\install.ps1 installs it.
+#
+#   powershell -ExecutionPolicy Bypass -File Windows\build.ps1 -Msi
+#
+# also packs it as dist\Tokenmeter-<version>-windows-x64.msi for a release (Windows\package.ps1, which needs WiX).
+param([switch]$Msi)
 $ErrorActionPreference = "Stop"
 $project = Split-Path -Parent $PSScriptRoot
 Set-Location $project
@@ -29,7 +34,12 @@ $ErrorActionPreference = "Stop"
 if ($code -eq 0) {
     Write-Host ""
     Write-Host "Built: .build\release\tokenmeter.exe"
+    if ($Msi) {
+        & (Join-Path $PSScriptRoot "package.ps1")
+        exit $LASTEXITCODE
+    }
     Write-Host "Install it with: powershell -ExecutionPolicy Bypass -File Windows\install.ps1"
+    Write-Host "Or pack it as an MSI for a release: powershell -ExecutionPolicy Bypass -File Windows\package.ps1"
     exit 0
 }
 

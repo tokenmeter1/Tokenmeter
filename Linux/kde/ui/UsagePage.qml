@@ -185,6 +185,14 @@ Flickable {
             Label { text: Usage.span(page.history, page.range); font.pixelSize: Look.px(11); opacity: Look.dim(0.6); rightPadding: 10 }
             // A picture of this range's top tiles, for the machines picked, to post.
             ShareButton { visible: !page.empty && !page.engine; onClicked: backend.share("usage", { range: page.range, machine: backend.machineScope }) }
+            // The last seven days in one picture, whatever range the page shows.
+            ShareButton {
+                objectName: "shareWeek"
+                Layout.leftMargin: 6
+                text: "Week in Review"
+                visible: !page.empty && !page.engine
+                onClicked: backend.share("week", { machine: backend.machineScope })
+            }
             ShareButton {
                 text: "Share On Battery"
                 visible: !page.engine && page.battery !== null && (page.battery.sessions || []).length > 0
