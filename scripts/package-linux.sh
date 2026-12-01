@@ -9,7 +9,8 @@ arch=$(uname -m)
 name="Tokenmeter-$version-linux-$arch"
 
 cd "$project_dir"
-swift build -c release --static-swift-stdlib
+# SWIFT_BUILD_FLAGS adds to the build (scripts/package-linux-arm64.sh passes its parallel switches through it).
+swift build -c release --static-swift-stdlib ${SWIFT_BUILD_FLAGS:-}
 # The service package, from the same build: the file this download carries inside, on its own.
 TOKENMETER_BINARY=.build/release/tokenmeter APP_VERSION="$version" scripts/package-service.sh
 stage="$project_dir/dist/$name"

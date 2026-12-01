@@ -91,6 +91,8 @@ CI (`.github/workflows/build.yml`) compiles the Mac app, runs the tests, builds 
 
 `scripts/package-linux-arm64.sh` builds `Tokenmeter-<version>-linux-aarch64.tar.gz` and the aarch64 service package (for a DGX Spark or another Arm machine) on an ordinary x86_64 Linux PC. It runs `scripts/package-linux.sh` in Swift's arm64 Docker image, which QEMU's user-mode emulation runs on the PC: no virtual machine to set up, but 5 to 10 times slower than on Arm (most of an hour the first time; the build is kept in `.build-arm64/`, so later runs compile only what changed). The files land in `dist/` beside the x86_64 ones, where `scripts/release.sh` finds them.
 
+It compiles the files side by side on every core (`-Xswiftc -no-whole-module-optimization`, passed to the package scripts in `SWIFT_BUILD_FLAGS`). The service is one Swift module, and the usual release build optimizes it in one pass that runs mostly on one core: natively on 4 cores that was 444 s at 1.3 cores against 215 s at 3.5 for the parallel build, and under QEMU 96 min against 53. The parallel build gives up some optimizations across files. `--whole-module` builds the usual way, and `--jobs N` caps the compiles running at once.
+
 It needs Docker and QEMU's arm64 emulation, and says which is missing. On Arch Linux, once:
 
 ```sh
