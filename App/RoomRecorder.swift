@@ -668,6 +668,8 @@ final class CampusStore: ObservableObject {
 
         let sites = ToolServerStore.shared.sites(plots: campus.plots, now: now)
         if !sites.isEmpty { campus.tools = sites }
+        let agents = CampusAgentSource.sites(plots: campus.plots, facilities: campus.facilities, tools: sites, now: now)
+        if !agents.isEmpty { campus.agents = agents }
         campus.events = RoomEvents.between(previous, campus)
         state = campus
         if !campus.events.isEmpty {
@@ -695,6 +697,8 @@ final class CampusStore: ObservableObject {
     /// The campus for a page that has just asked: what the last poll built, rebuilt when that is older than a
     /// poll or two (the monitor slows down while no window is open).
     func current(now: Date = Date()) -> CampusState {
+        // Someone is looking: the other members' agents are asked for too, from the next build on.
+        CampusAgentSource.watched = now
         guard now.timeIntervalSince(state.at) <= 5, !(state.plots.isEmpty && state.facilities.isEmpty) else {
             return sample(now: now)
         }

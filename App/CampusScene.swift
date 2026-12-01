@@ -140,6 +140,79 @@ struct CampusScene: Encodable, Equatable {
         var caches: [Cache] = []
         var turbines: [Turbine] = []
         var tags: [Tag] = []
+        /// The coding agents that run on the machine: a house each, in the yard beside the power yard.
+        var houses: [House] = []
+    }
+
+    /// A coding agent on the machine: a house with a pointed roof (a ribbed container when the agent runs in
+    /// Docker, a house in a glass case when it runs in a VM), a window for each of its sessions lately, lit in
+    /// what the session does, and a small annex for each subagent at work.
+    struct House: Encodable, Equatable, Identifiable {
+        /// One lit window or annex: a session, and what it waits on.
+        struct Window: Encodable, Equatable {
+            /// The state's colour: violet waiting on a model, teal in an MCP call, amber a call past its usual
+            /// time, ink working on its own, grey waiting for the user, red its last task failed.
+            var tone: String
+            var lit: Bool
+            /// The hover card's line for it.
+            var text: String
+            /// The building it waits on, which its beam goes to; "" for none.
+            var target = ""
+        }
+        var id: String
+        var plot: String
+        var agent: String
+        /// "Claude Code", and the two letters on its sign, "CC".
+        var title: String
+        var mark: String
+        /// "house", "container" or "vm".
+        var shape: String
+        /// The body: the house's walls up to the eaves, or the container. The roof rises `roof` above it.
+        var block: Block
+        var roof: Double
+        /// The glass case around a VM's house; nil for any other.
+        var glass: Block?
+        var windows: [Window]
+        var annexes: [Window]
+        /// The hover card: "Claude Code · Docker dev-box" and a line per session.
+        var hover: String
+        var sub: String
+
+        func moved(_ x: Double, _ y: Double) -> House {
+            var house = self
+            house.block.x += x
+            house.block.y += y
+            house.glass?.x += x
+            house.glass?.y += y
+            return house
+        }
+
+        /// Where a beam leaves from: the roof's ridge, or the top of the annex.
+        func top(annex: Int? = nil) -> (spot: Spot, z: Double) {
+            if let annex {
+                let a = Self.annex(annex, of: block)
+                return (a.middle, a.h)
+            }
+            return (block.middle, block.h + roof)
+        }
+
+        /// The annex for a subagent: small boxes along the house's right wall, back to front.
+        static func annex(_ index: Int, of block: Block) -> Block {
+            Block(x: block.x + block.w + 0.08, y: block.y + 0.12 + Double(index) * 0.5, w: 0.42, d: 0.4, h: 0.42)
+        }
+    }
+
+    /// A line from a coding agent's house, arcing over the campus to the building one of its sessions waits on:
+    /// a model's (violet) or a workshop of MCP servers (teal, amber past the call's usual time). Nothing the
+    /// agent does on its own has one.
+    struct Beam: Encodable, Equatable {
+        var house: String
+        var target: String
+        var from: Spot
+        var fromZ: Double
+        var to: Spot
+        var toZ: Double
+        var tone: String
     }
 
     /// A solar panel: one processor core, or on a machine with 64 or more a few of them as four cells, each
@@ -333,6 +406,8 @@ struct CampusScene: Encodable, Equatable {
     var links: [Link] = []
     /// Prefill helpers reading prompts right now, each on its way to the model it helps.
     var couriers: [Courier] = []
+    /// What each coding agent's sessions wait on now, from its house.
+    var beams: [Beam] = []
     var totals: [Total] = []
     var legend: [LegendItem] = []
     /// What Gizmo says: the most serious finding and its fix, or that all is well.
@@ -360,6 +435,7 @@ struct CampusScene: Encodable, Equatable {
                               LegendItem(tone: "teal", label: "Teal: a workshop of MCP servers, and tool calls on their way to it"),
                               LegendItem(tone: "blue", label: "A solar panel is a processor core, lit with its load"),
                               LegendItem(tone: "ink", label: "A turbine is a few GPU cores, turning with the card's load"),
+                              LegendItem(tone: "violet", label: "A house is a coding agent: a window per session, a beam to what it waits on"),
                               LegendItem(tone: "grey", label: "Dashed and dark: not running")]
 
     /// Desks drawn at most; a building with more says the real number in its caption.
@@ -430,6 +506,7 @@ extension CampusScene {
         var planned = campus.plots.enumerated().map { index, plot in
             plan(plot, campus.facilities(on: plot.id) + sites.filter { $0.plot == plot.id }.map { helperFacility($0, on: plot, now: campus.at) }
                     + workshops.filter { $0.plot == plot.id && !$0.servers.isEmpty }.map { toolFacility($0, on: plot, now: campus.at) },
+                 agents: (campus.agents ?? []).filter { $0.plot == plot.id },
                  behind: index % 2 == 1,
                  leads: index == 0 || index + 1 < campus.plots.count, now: campus.at)
         }
@@ -511,11 +588,13 @@ extension CampusScene {
             dress(&scene.buildings[index], as: site, on: campus.plots.first { $0.id == site.plot })
         }
         scene.couriers = couriers(sites, campus: campus, scene: scene) + toolCouriers(workshops, campus: campus, scene: scene)
+        scene.beams = beams(scene)
+        if !scene.plots.contains(where: { !$0.houses.isEmpty }) { scene.legend.removeAll { $0.label.hasPrefix("A house is a coding agent") } }
         if sites.isEmpty { scene.legend.removeAll { $0.tone == "lime" } }
         if !scene.buildings.contains(where: { $0.art == "tools" }) { scene.legend.removeAll { $0.tone == "teal" } }
         scene.totals = totals(campus)
         scene.busy = scene.buildings.contains { $0.state == "working" || $0.state == "loading" || $0.queue > 0 || $0.inflowDots > 0 }
-            || !scene.couriers.isEmpty
+            || !scene.couriers.isEmpty || !scene.beams.isEmpty
         scene.moving = scene.busy || scene.plots.contains { $0.online }
         scene.guide = CampusGuide.of(scene)
         return scene
@@ -561,6 +640,7 @@ extension CampusScene {
                 plot.tags[index].x += x
                 plot.tags[index].y += y
             }
+            plot.houses = plot.houses.map { $0.moved(x, y) }
             for index in buildings.indices {
                 buildings[index].block.x += x
                 buildings[index].block.y += y
@@ -610,7 +690,7 @@ extension CampusScene {
     /// on both sides of it with their doors on the road, and trees and lamps on the ground left over. The
     /// first machine, and any with another behind it, has a road up its side to its back edge; a machine that
     /// stands behind another has its tower on the other side and a road down to its front edge.
-    private static func plan(_ state: PlotState, _ facilities: [FacilityState], behind standsBehind: Bool = false,
+    private static func plan(_ state: PlotState, _ facilities: [FacilityState], agents: [AgentSite] = [], behind standsBehind: Bool = false,
                              leads: Bool = true, now: Date = Date()) -> Planned {
         let counts = rows(groups: facilities.map(\.group))
         let shapes = facilities.map { facility -> (art: String, desks: (drawn: Int, busy: Int, known: Bool), size: (w: Double, d: Double, h: Double)) in
@@ -671,7 +751,12 @@ extension CampusScene {
         let spine = leads && !standsBehind
         let running = buildings.contains { $0.state == "working" || $0.state == "idle" }
         // The power yard's sections, side by side along the front edge, stepping over the road to the front.
-        let sections = yard(state, running: running)
+        var sections = yard(state, running: running)
+        // The coding agents' houses, after the power yard.
+        if let houses = agentYard(agents, plot: state.id, online: state.online) {
+            if !sections.isEmpty { sections[sections.count - 1].gap = max(sections[sections.count - 1].gap, 1.0) }
+            sections.append(houses)
+        }
         let roadBand = frontRow || standsBehind ? (gate - Plan.roadDepth / 2 - 0.35, gate + Plan.roadDepth / 2 + 0.35) : nil
         var yardCursor = 0.6
         var placedSections: [(x: Double, section: YardSection)] = []
@@ -747,6 +832,7 @@ extension CampusScene {
             plot.caches += section.caches.map { var cache = $0; cache.block.x += x; cache.block.y += y; return cache }
             plot.turbines += section.turbines.map { var turbine = $0; turbine.x += x; turbine.y += y; return turbine }
             plot.tags += section.tags.map { var tag = $0; tag.x += x; tag.y += y; return tag }
+            plot.houses += section.houses.map { $0.moved(x, y) }
         }
 
         // One server's models stand on a pad of their own.
@@ -858,6 +944,7 @@ extension CampusScene {
         var caches: [Cache] = []
         var turbines: [Turbine] = []
         var tags: [Tag] = []
+        var houses: [House] = []
     }
 
     /// The yard's sizes, in tiles: panels in rows of four running front to back, turbines in rows of four.
@@ -992,6 +1079,130 @@ extension CampusScene {
             sections.append(section)
         }
         return sections
+    }
+
+    // MARK: The coding agents
+
+    /// The most houses one plot holds: the agents seen most lately.
+    static let mostHouses = 8
+    /// The most windows a house shows, and annexes beside it.
+    static let mostWindows = 6
+    static let mostAnnexes = 3
+    /// How far apart houses stand front to back, and the columns (a house and its name) side by side, in tiles.
+    static let houseStep = 2.3
+    static let houseColumn = 8.5
+    /// A column's width with its names beside the houses.
+    static let houseNames = 7.5
+
+    /// The colour of a session's state.
+    static func agentTone(_ state: String) -> String {
+        switch state {
+        case "model": return "violet"
+        case "tool": return "teal"
+        case "late": return "amber"
+        case "inside": return "ink"
+        case "failed": return "red"
+        default: return "grey"
+        }
+    }
+
+    /// What a session is doing, for its line on the hover card.
+    static func agentDoing(_ session: AgentSite.Session) -> String {
+        let time = session.seconds >= 1 ? " · " + toolTime(session.seconds) : ""
+        let what: String
+        switch session.state {
+        case "model": what = "waiting on " + (session.doing.isEmpty ? "a model" : session.doing) + (session.target.isEmpty ? " (not on the campus)" : "")
+        case "tool": what = "in " + session.doing
+        case "late": what = "in " + session.doing + ", past its usual time"
+        case "inside": what = session.doing.isEmpty ? "working" : "running " + session.doing
+        case "failed": return "last task failed" + (session.seconds >= 1 ? " · " + toolTime(session.seconds) + " ago" : "")
+        default: return "waiting for you" + (session.seconds >= 1 ? " · " + toolTime(session.seconds) : "")
+        }
+        return what + time
+    }
+
+    /// The agents' yard: their houses one behind the other, in two columns past four, each with its name on the
+    /// ground beside it (a name in front would run under the next house).
+    static func agentYard(_ agents: [AgentSite], plot: String, online: Bool) -> YardSection? {
+        let shown = agents.sorted { $0.lastSeen > $1.lastSeen }.prefix(mostHouses)
+        let list = agents.filter { agent in shown.contains { $0.agent == agent.agent && $0.machine == agent.machine } }
+        guard !list.isEmpty else { return nil }
+        var section = YardSection(width: 0, depth: 0, gap: 0.6)
+        let rows = list.count > 4 ? (list.count + 1) / 2 : list.count
+        for (index, site) in list.enumerated() {
+            let x = Double(index / rows) * houseColumn, y = Double(index % rows) * houseStep
+            let shape = ["docker", "container"].contains(site.place) ? "container" : site.place == "vm" ? "vm" : "house"
+            let main = site.sessions.filter { !$0.subagent }, subs = site.sessions.filter(\.subagent)
+            let lines = main.prefix(mostWindows).map { session in
+                House.Window(tone: agentTone(session.state), lit: online && session.state != "you",
+                             text: (session.project.isEmpty ? "Session" : session.project) + ": " + agentDoing(session),
+                             target: session.target)
+            }
+            let annexes = subs.prefix(mostAnnexes).map { session in
+                House.Window(tone: agentTone(session.state), lit: online, text: "Subagent: " + agentDoing(session), target: session.target)
+            }
+            var block: Block, glass: Block? = nil, roof = 0.42
+            switch shape {
+            case "container":
+                block = Block(x: x, y: y + 0.35, w: 2.1, d: 1.05, h: 0.9)
+                roof = 0
+            case "vm":
+                glass = Block(x: x, y: y, w: 2.7, d: 1.9, h: 1.5)
+                block = Block(x: x + 0.3, y: y + 0.45, w: 1.6, d: 1.1, h: 0.8)
+            default:
+                block = Block(x: x, y: y + 0.3, w: 1.6, d: 1.2, h: 0.8)
+            }
+            let place: String
+            switch site.place {
+            case "docker": place = "Docker · " + site.machine
+            case "container": place = "Container · " + site.machine
+            case "vm": place = "VM · " + site.machine
+            case "computer": place = "on " + site.machine
+            default: place = ""
+            }
+            let title = CampusAgents.title(site.agent)
+            let working = main.filter { $0.state != "you" && $0.state != "failed" }.count
+            let count = main.isEmpty ? "no session lately" : working == 0 ? (main.count == 1 ? "1 session, waiting" : "\(main.count) sessions, waiting")
+                : working == 1 ? "1 session working" : "\(working) sessions working"
+            var said = lines.map(\.text) + annexes.map(\.text)
+            if main.count > mostWindows { said.append("and \(main.count - mostWindows) more sessions") }
+            if said.isEmpty { said = ["No session in the last \(Int(CampusAgents.waitingFor / 60)) minutes."] }
+            section.houses.append(House(id: "agent|\(plot)|\(site.agent)|\(site.machine)", plot: plot, agent: site.agent, title: title,
+                                        mark: CampusAgents.mark(site.agent), shape: shape, block: block, roof: roof, glass: glass,
+                                        windows: lines.isEmpty ? [House.Window(tone: "grey", lit: false, text: "")] : Array(lines),
+                                        annexes: Array(annexes),
+                                        hover: [title, place].filter { !$0.isEmpty }.joined(separator: " · "),
+                                        sub: said.joined(separator: "\n")))
+            // Past the annexes, which have room whether or not any stands now, so a subagent starting moves nothing.
+            let right = glass.map { $0.x + $0.w } ?? block.x + block.w + 0.5
+            section.tags.append(Tag(x: right + 0.25, y: y + 0.2, text: title,
+                                    second: [place, count].filter { !$0.isEmpty }.joined(separator: " · "), tone: ""))
+        }
+        let columns = (list.count + rows - 1) / rows
+        section.width = Double(columns - 1) * houseColumn + houseNames
+        section.depth = Double(rows - 1) * houseStep + 1.9
+        return section
+    }
+
+    /// A beam from each house to every building one of its sessions waits on, when that building is on the
+    /// campus.
+    static func beams(_ scene: CampusScene) -> [Beam] {
+        var found: [Beam] = []
+        let buildings = Dictionary(scene.buildings.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        for plot in scene.plots where plot.online {
+            for house in plot.houses {
+                let lights = house.windows.map { ($0, nil as Int?) } + house.annexes.enumerated().map { ($0.element, $0.offset as Int?) }
+                for (window, annex) in lights where window.lit && !window.target.isEmpty {
+                    guard let building = buildings[window.target], building.art != "dark" else { continue }
+                    let from = house.top(annex: annex), b = building.block
+                    // One beam per house and building: two sessions waiting on one model share it.
+                    guard !found.contains(where: { $0.house == house.id && $0.target == building.id && $0.tone == window.tone }) else { continue }
+                    found.append(Beam(house: house.id, target: building.id, from: from.spot, fromZ: from.z,
+                                      to: b.middle, toZ: b.h, tone: window.tone))
+                }
+            }
+        }
+        return found
     }
 
     /// What a group of cores is, for a panel's hover card.
@@ -1857,6 +2068,13 @@ struct CampusProjection: Equatable {
     /// blades or a panel's face, the frontmost first.
     func part(at point: (x: Double, y: Double), in scene: CampusScene) -> (title: String, sub: String)? {
         for plot in scene.plots.reversed() {
+            // A coding agent's house, roof and sign included.
+            for house in plot.houses.sorted(by: { $0.block.x + $0.block.y > $1.block.x + $1.block.y }) {
+                var b = house.glass ?? house.block
+                b.h += house.glass == nil ? house.roof : 0
+                b.w += house.glass == nil ? 0.5 : 0
+                if holds(point, b) { return (house.hover, house.sub) }
+            }
             for turbine in plot.turbines.sorted(by: { $0.x + $0.y > $1.x + $1.y }) {
                 let hub = self.point(turbine.x, turbine.y, 1.75), foot = self.point(turbine.x, turbine.y)
                 let reach = tile * 0.46

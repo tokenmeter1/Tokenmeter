@@ -167,6 +167,14 @@ struct CampusPainter {
                 standing.append((b.x + b.y + b.w / 2 + b.d / 2, { $0.draw(cache: cache, dim: !plot.online) }))
             }
             for turbine in plot.turbines { standing.append((turbine.x + turbine.y, { $0.draw(turbine: turbine, dim: !plot.online) })) }
+            for house in plot.houses {
+                let b = house.block
+                if let glass = house.glass {
+                    standing.append((glass.x + glass.y, { $0.glassFloor(glass) }))
+                    standing.append((glass.x + glass.y + glass.w + glass.d, { $0.glassFront(glass) }))
+                }
+                standing.append((b.x + b.y + b.w / 2 + b.d / 2, { $0.draw(house: house) }))
+            }
         }
         for building in scene.buildings {
             standing.append((building.x + building.y, { $0.draw(building) }))
@@ -178,6 +186,7 @@ struct CampusPainter {
             }))
         }
         for item in standing.sorted(by: { $0.depth < $1.depth }) { item.draw(&self) }
+        for beam in scene.beams { draw(beam) }
         if layer == .scene { return inks }
         yardTags()
         labels()
@@ -412,6 +421,16 @@ struct CampusPainter {
             } + plot.turbines.map { t -> (x0: Double, y0: Double, x1: Double, y1: Double) in
                 let foot = at(t.x, t.y), top = at(t.x, t.y, 1.75), r = unit * 0.42
                 return (top.x - r, top.y - r, top.x + r, foot.y)
+            } + plot.houses.flatMap { house -> [(x0: Double, y0: Double, x1: Double, y1: Double)] in
+                let b = house.glass ?? house.block
+                var areas = [(at(b.x, b.y + b.d).x, at(b.x, b.y, b.h + house.roof).y - 20, at(b.x + b.w + 0.5, b.y).x, at(b.x + b.w, b.y + b.d).y)]
+                // And off the house's name beside it.
+                if let tag = plot.tags.first(where: { $0.text == house.title && $0.x - b.x - b.w >= 0 && $0.x - b.x - b.w <= 0.8
+                                                      && $0.y - b.y >= -0.2 && $0.y - b.y <= 0.25 }) {
+                    let spot = at(tag.x, tag.y)
+                    areas.append((spot.x, spot.y - 2, spot.x + max(Self.tagWidth(tag.text, 6.2), Self.tagWidth(tag.second, 5.6)), spot.y + 28))
+                }
+                return areas
             }
         }
     }
@@ -671,6 +690,110 @@ struct CampusPainter {
         dot(at(cx, cy, z), 2.2, ink)
         guard busy else { return }
         glow(at(cx, cy, z), unit * 1.1, RoomPalette.teal, 0.26 + 0.1 * sin(clock * 2.2))
+    }
+
+    // MARK: Coding agents
+
+    /// A coding agent's house: walls, a pointed roof (a ribbed container in Docker), a window per session lit in
+    /// what it does, an annex per subagent at work, and the agent's mark on a sign above the roof.
+    private mutating func draw(house: CampusScene.House) {
+        let b = house.block
+        let edge = RoomColor.white(0.10)
+        if house.shape == "container" {
+            box(b.x, b.y, b.w, b.d, 0, b.h, top: RoomColor("#2F4468"), left: RoomColor("#25385A"), right: RoomColor("#1C2B47"),
+                stroke: RoomColor("#78AAE6", 0.25))
+            for rib in 1..<9 {
+                let u = Double(rib) / 9
+                line([at(b.x + u * b.w, b.y + b.d, 0.05), at(b.x + u * b.w, b.y + b.d, b.h - 0.05)], RoomColor("#82AAE6", 0.22), width: 1)
+            }
+            for rib in 1..<4 {
+                let u = Double(rib) / 4
+                line([at(b.x + b.w, b.y + b.d - u * b.d, 0.05), at(b.x + b.w, b.y + b.d - u * b.d, b.h - 0.05)], RoomColor("#82AAE6", 0.18), width: 1)
+            }
+            let count = house.windows.count
+            for (index, window) in house.windows.enumerated() {
+                let u = (Double(index) + 0.5) / Double(count)
+                let spot = at(b.x + b.w * (0.12 + 0.76 * u), b.y + b.d, b.h * 0.5)
+                let colour = RoomPalette.color(window.tone)
+                inks.append(.oval(center: spot, rx: unit * 0.14, ry: unit * 0.14,
+                                  fill: RoomColor(colour, window.lit ? 0.75 + 0.2 * sin(clock * 2.4 + Double(index)) : 0.3), stroke: nil, width: 0))
+                if window.lit { glow(spot, unit * 0.7, colour, 0.3) }
+            }
+        } else {
+            let h = b.h, r = house.roof
+            poly([at(b.x, b.y + b.d), at(b.x + b.w, b.y + b.d), at(b.x + b.w, b.y + b.d, h), at(b.x, b.y + b.d, h)], RoomColor("#232D47"), edge)
+            poly([at(b.x + b.w, b.y), at(b.x + b.w, b.y + b.d), at(b.x + b.w, b.y + b.d, h), at(b.x + b.w, b.y, h)], RoomColor("#1A2238"), edge)
+            // The roof's ridge runs left to right: the one shape no engine's building has.
+            poly([at(b.x, b.y, h), at(b.x + b.w, b.y, h), at(b.x + b.w, b.y + b.d / 2, h + r), at(b.x, b.y + b.d / 2, h + r)], RoomColor("#3A4566"), edge)
+            poly([at(b.x + b.w, b.y, h), at(b.x + b.w, b.y + b.d, h), at(b.x + b.w, b.y + b.d / 2, h + r)], RoomColor("#222B44"), edge)
+            poly([at(b.x, b.y + b.d / 2, h + r), at(b.x + b.w, b.y + b.d / 2, h + r), at(b.x + b.w, b.y + b.d, h), at(b.x, b.y + b.d, h)],
+                 RoomColor("#46527A"), edge)
+            let count = Double(house.windows.count)
+            for (index, window) in house.windows.enumerated() {
+                let u0 = 0.1 + Double(index) * (0.8 / count) + 0.04, u1 = 0.1 + Double(index + 1) * (0.8 / count) - 0.04
+                let colour = RoomPalette.color(window.tone)
+                poly(wallLeft(b, u0, u1, 0.22, 0.78), RoomColor(colour, window.lit ? 0.75 + 0.2 * sin(clock * 2.4 + Double(index)) : 0.35))
+                if window.lit { glow(at(b.x + (u0 + u1) / 2 * b.w, b.y + b.d, 0.5 * h), unit * 0.7, colour, 0.28) }
+            }
+        }
+        for (index, annex) in house.annexes.enumerated() {
+            let a = CampusScene.House.annex(index, of: b), colour = RoomPalette.color(annex.tone)
+            box(a.x, a.y, a.w, a.d, 0, a.h, top: RoomColor("#3A4566"), left: RoomColor("#232D47"), right: RoomColor("#1A2238"), stroke: edge)
+            poly(wallLeft(a, 0.24, 0.76, 0.28, 0.76), RoomColor(colour, annex.lit ? 0.85 : 0.35))
+            if annex.lit { glow(at(a.x + a.w / 2, a.y + a.d, 0.22), unit * 0.5, colour, 0.25) }
+        }
+        let top = house.top()
+        let ridge = at(top.spot.x, top.spot.y, top.z)
+        sign(RoomPoint(x: ridge.x, y: ridge.y - (house.shape == "container" ? 12 : 10)), house.mark)
+        if house.id == hovered {
+            line([at(b.x, b.y + b.d), at(b.x + b.w, b.y + b.d), at(b.x + b.w, b.y)], RoomColor(RoomPalette.blue, 0.8), width: 2)
+        }
+    }
+
+    /// The agent's mark on a light plate: its identity, never a state colour.
+    private mutating func sign(_ middle: RoomPoint, _ mark: String) {
+        let w = max(22, Double(mark.count) * 7.4 + 11), h = 17.0
+        let x0 = (middle.x - w / 2).rounded(), y0 = (middle.y - h / 2).rounded()
+        poly([RoomPoint(x: x0, y: y0), RoomPoint(x: x0 + w, y: y0), RoomPoint(x: x0 + w, y: y0 + h), RoomPoint(x: x0, y: y0 + h)],
+             RoomColor(RoomPalette.ink, 0.94))
+        inks.append(.text(at: RoomPoint(x: middle.x, y: y0 + 12.5), words: mark, size: 11, face: "bold",
+                          color: RoomColor(RoomPalette.background), align: "center"))
+    }
+
+    /// A VM's glass case: its floor, drawn before the house in it, then its walls and lid, after.
+    private mutating func glassFloor(_ g: CampusScene.Block) {
+        poly([at(g.x, g.y), at(g.x + g.w, g.y), at(g.x + g.w, g.y + g.d), at(g.x, g.y + g.d)], RoomColor(RoomPalette.blue, 0.06),
+             RoomColor(RoomPalette.blue, 0.35), width: 1, dash: [4, 3])
+        line([at(g.x, g.y), at(g.x, g.y, g.h)], RoomColor("#96C8FF", 0.25), width: 1)
+    }
+
+    private mutating func glassFront(_ g: CampusScene.Block) {
+        let ink = RoomColor("#96C8FF", 0.45)
+        poly([at(g.x, g.y + g.d), at(g.x + g.w, g.y + g.d), at(g.x + g.w, g.y + g.d, g.h), at(g.x, g.y + g.d, g.h)], RoomColor("#78B4FF", 0.07), ink)
+        poly([at(g.x + g.w, g.y), at(g.x + g.w, g.y + g.d), at(g.x + g.w, g.y + g.d, g.h), at(g.x + g.w, g.y, g.h)], RoomColor("#78B4FF", 0.05), ink)
+        poly([at(g.x, g.y, g.h), at(g.x + g.w, g.y, g.h), at(g.x + g.w, g.y + g.d, g.h), at(g.x, g.y + g.d, g.h)], RoomColor("#78B4FF", 0.05), ink)
+        line([at(g.x + 0.15 * g.w, g.y + g.d, g.h * 0.85), at(g.x + 0.4 * g.w, g.y + g.d, g.h * 0.85)], .white(0.25), width: 1.5)
+    }
+
+    /// The points of a beam: a curve from the house's roof up over the campus and down onto the building's,
+    /// higher the farther it goes.
+    static func beamPoints(from a: RoomPoint, to b: RoomPoint, tile: Double) -> [RoomPoint] {
+        let rise = max(40, tile * 2.4) + abs(b.x - a.x) * 0.12
+        let control = RoomPoint(x: (a.x + b.x) / 2, y: min(a.y, b.y) - rise)
+        return (0...24).map { step in
+            let t = Double(step) / 24, u = 1 - t
+            return RoomPoint(x: u * u * a.x + 2 * u * t * control.x + t * t * b.x, y: u * u * a.y + 2 * u * t * control.y + t * t * b.y)
+        }
+    }
+
+    /// A beam from an agent's house to the building a session waits on, its dashes running toward it.
+    private mutating func draw(_ beam: CampusScene.Beam) {
+        let from = at(beam.from.x, beam.from.y, beam.fromZ), to = at(beam.to.x, beam.to.y, beam.toZ)
+        let points = Self.beamPoints(from: from, to: to, tile: unit), colour = RoomPalette.color(beam.tone)
+        line(points, RoomColor(colour, 0.16), width: 6)
+        line(points, RoomColor(colour, 0.9), width: 1.8, dash: [5, 8], phase: -clock * 22)
+        glow(to, unit * 0.8, colour, 0.4)
+        dot(to, 2.6, RoomColor(colour))
     }
 
     /// A model being loaded: a gauge that fills, with no figure, because engines don't report how far along.
