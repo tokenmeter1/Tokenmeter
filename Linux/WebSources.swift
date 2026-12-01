@@ -3243,6 +3243,13 @@ function partAt(scene, view, mx, my) {
     function depthDown(a, b) { return (b.x + b.y) - (a.x + a.y) }
     for (i = scene.plots.length - 1; i >= 0; i--) {
         var plot = scene.plots[i]
+        // A coding agent's house, roof and sign included.
+        var houses = (plot.houses || []).slice().sort(function (a, b) { return (b.block.x + b.block.y) - (a.block.x + a.block.y) })
+        for (j = 0; j < houses.length; j++) {
+            var hs = houses[j], hb = hs.glass || hs.block
+            var area = { x: hb.x, y: hb.y, w: hb.w + (hs.glass ? 0 : 0.5), d: hb.d, h: hb.h + (hs.glass ? 0 : hs.roof) }
+            if (holds(view, area, 0, mx, my)) return { name: hs.hover, detail: hs.sub }
+        }
         var turbines = (plot.turbines || []).slice().sort(depthDown)
         for (j = 0; j < turbines.length; j++) {
             var t = turbines[j], hub = point(view, t.x, t.y, 1.75), foot = point(view, t.x, t.y)
@@ -3264,6 +3271,18 @@ function partAt(scene, view, mx, my) {
         }
     }
     return null
+}
+
+// A beam's points: a curve from the house's roof up over the campus and down onto the building's, higher the
+// farther it goes. As CampusPainter.beamPoints.
+function beamPoints(a, b, tile) {
+    var rise = Math.max(40, tile * 2.4) + Math.abs(b[0] - a[0]) * 0.12
+    var cx = (a[0] + b[0]) / 2, cy = Math.min(a[1], b[1]) - rise, out = []
+    for (var step = 0; step <= 24; step++) {
+        var t = step / 24, u = 1 - t
+        out.push([u * u * a[0] + 2 * u * t * cx + t * t * b[0], u * u * a[1] + 2 * u * t * cy + t * t * b[1]])
+    }
+    return out
 }
 
 // Which plot a point is over, when no building is: its tower, or its ground.
@@ -3892,6 +3911,20 @@ function paint(c, scene, view, clock, hovered, opened, leaving, guide, layer, cl
                 var tb = yt[k], tf = P(tb.x, tb.y), tt = P(tb.x, tb.y, 1.75), tr = U * 0.42
                 towers.push([tt[0] - tr, tt[1] - tr, tt[0] + tr, tf[1]])
             }
+            var yh = scene.plots[i].houses || []
+            for (k = 0; k < yh.length; k++) {
+                var hb = yh[k].glass || yh[k].block
+                towers.push([P(hb.x, hb.y + hb.d)[0], P(hb.x, hb.y, hb.h + yh[k].roof)[1] - 20, P(hb.x + hb.w + 0.5, hb.y)[0], P(hb.x + hb.w, hb.y + hb.d)[1]])
+                // And off the house's name beside it.
+                var ytags = scene.plots[i].tags || []
+                for (var q = 0; q < ytags.length; q++) {
+                    var tg = ytags[q], dx = tg.x - hb.x - hb.w, dy = tg.y - hb.y
+                    if (tg.text !== yh[k].title || dx < 0 || dx > 0.8 || dy < -0.2 || dy > 0.25) continue
+                    var ts = P(tg.x, tg.y)
+                    towers.push([ts[0], ts[1] - 2, ts[0] + Math.max(tg.text.length * 6.2, (tg.second || "").length * 5.6), ts[1] + 28])
+                    break
+                }
+            }
         }
         var keepOff = clear || []
         // A machine's name: where it stands for each edge of its plot ({ x, y, align, lines, wide }), and the
@@ -4112,6 +4145,83 @@ function paint(c, scene, view, clock, hovered, opened, leaving, guide, layer, cl
         }
     }
 
+    // MARK: Coding agents (as CampusPainter.draw(house:) on the Mac)
+
+    // A coding agent's house: walls, a pointed roof (a ribbed container in Docker), a window per session lit in
+    // what it does, an annex per subagent at work, and the agent's mark on a sign above the roof.
+    function drawHouse(house) {
+        var b = house.block, edge = white(0.10), i, colour
+        if (house.shape === "container") {
+            box(b.x, b.y, b.w, b.d, 0, b.h, "#2F4468", "#25385A", "#1C2B47", rgba("#78AAE6", 0.25))
+            for (i = 1; i < 9; i++) line([P(b.x + i / 9 * b.w, b.y + b.d, 0.05), P(b.x + i / 9 * b.w, b.y + b.d, b.h - 0.05)], rgba("#82AAE6", 0.22), 1)
+            for (i = 1; i < 4; i++) line([P(b.x + b.w, b.y + b.d - i / 4 * b.d, 0.05), P(b.x + b.w, b.y + b.d - i / 4 * b.d, b.h - 0.05)], rgba("#82AAE6", 0.18), 1)
+            for (i = 0; i < house.windows.length; i++) {
+                var win = house.windows[i], u = (i + 0.5) / house.windows.length
+                var spot = P(b.x + b.w * (0.12 + 0.76 * u), b.y + b.d, b.h * 0.5)
+                colour = tone(win.tone)
+                oval(spot[0], spot[1], U * 0.14, U * 0.14, rgba(colour, win.lit ? 0.75 + 0.2 * Math.sin(clock * 2.4 + i) : 0.3))
+                if (win.lit) glow(spot, U * 0.7, colour, 0.3)
+            }
+        } else {
+            var h = b.h, r = house.roof
+            poly([P(b.x, b.y + b.d), P(b.x + b.w, b.y + b.d), P(b.x + b.w, b.y + b.d, h), P(b.x, b.y + b.d, h)], "#232D47", edge)
+            poly([P(b.x + b.w, b.y), P(b.x + b.w, b.y + b.d), P(b.x + b.w, b.y + b.d, h), P(b.x + b.w, b.y, h)], "#1A2238", edge)
+            // The roof's ridge runs left to right: the one shape no engine's building has.
+            poly([P(b.x, b.y, h), P(b.x + b.w, b.y, h), P(b.x + b.w, b.y + b.d / 2, h + r), P(b.x, b.y + b.d / 2, h + r)], "#3A4566", edge)
+            poly([P(b.x + b.w, b.y, h), P(b.x + b.w, b.y + b.d, h), P(b.x + b.w, b.y + b.d / 2, h + r)], "#222B44", edge)
+            poly([P(b.x, b.y + b.d / 2, h + r), P(b.x + b.w, b.y + b.d / 2, h + r), P(b.x + b.w, b.y + b.d, h), P(b.x, b.y + b.d, h)], "#46527A", edge)
+            var count = house.windows.length
+            for (i = 0; i < count; i++) {
+                var w = house.windows[i], u0 = 0.1 + i * (0.8 / count) + 0.04, u1 = 0.1 + (i + 1) * (0.8 / count) - 0.04
+                colour = tone(w.tone)
+                poly(wallLeft(b, u0, u1, 0.22, 0.78), rgba(colour, w.lit ? 0.75 + 0.2 * Math.sin(clock * 2.4 + i) : 0.35))
+                if (w.lit) glow(P(b.x + (u0 + u1) / 2 * b.w, b.y + b.d, 0.5 * h), U * 0.7, colour, 0.28)
+            }
+        }
+        for (i = 0; i < (house.annexes || []).length; i++) {
+            var annex = house.annexes[i], a = { x: b.x + b.w + 0.08, y: b.y + 0.12 + i * 0.5, w: 0.42, d: 0.4, h: 0.42 }
+            colour = tone(annex.tone)
+            box(a.x, a.y, a.w, a.d, 0, a.h, "#3A4566", "#232D47", "#1A2238", edge)
+            poly(wallLeft(a, 0.24, 0.76, 0.28, 0.76), rgba(colour, annex.lit ? 0.85 : 0.35))
+            if (annex.lit) glow(P(a.x + a.w / 2, a.y + a.d, 0.22), U * 0.5, colour, 0.25)
+        }
+        var ridge = P(b.x + b.w / 2, b.y + b.d / 2, b.h + house.roof)
+        sign(ridge[0], ridge[1] - (house.shape === "container" ? 12 : 10), house.mark)
+        if (house.id === hovered) line([P(b.x, b.y + b.d), P(b.x + b.w, b.y + b.d), P(b.x + b.w, b.y)], rgba(C.blue, 0.8), 2)
+    }
+
+    // The agent's mark on a light plate: its identity, never a state colour.
+    function sign(mx, my, mark) {
+        var w = Math.max(22, mark.length * 7.4 + 11), h = 17
+        var x0 = Math.round(mx - w / 2), y0 = Math.round(my - h / 2)
+        poly([[x0, y0], [x0 + w, y0], [x0 + w, y0 + h], [x0, y0 + h]], rgba(C.ink, 0.94))
+        c.fillStyle = C.background; c.font = "bold 11px sans-serif"; c.textAlign = "center"; c.textBaseline = "alphabetic"
+        c.fillText(mark, mx, y0 + 12.5)
+    }
+
+    // A VM's glass case: its floor, drawn before the house in it, then its walls and lid, after.
+    function glassFloor(g) {
+        poly([P(g.x, g.y), P(g.x + g.w, g.y), P(g.x + g.w, g.y + g.d), P(g.x, g.y + g.d)], rgba(C.blue, 0.06), rgba(C.blue, 0.35), 1, [4, 3])
+        line([P(g.x, g.y), P(g.x, g.y, g.h)], rgba("#96C8FF", 0.25), 1)
+    }
+    function glassFront(g) {
+        var ink = rgba("#96C8FF", 0.45)
+        poly([P(g.x, g.y + g.d), P(g.x + g.w, g.y + g.d), P(g.x + g.w, g.y + g.d, g.h), P(g.x, g.y + g.d, g.h)], rgba("#78B4FF", 0.07), ink)
+        poly([P(g.x + g.w, g.y), P(g.x + g.w, g.y + g.d), P(g.x + g.w, g.y + g.d, g.h), P(g.x + g.w, g.y, g.h)], rgba("#78B4FF", 0.05), ink)
+        poly([P(g.x, g.y, g.h), P(g.x + g.w, g.y, g.h), P(g.x + g.w, g.y + g.d, g.h), P(g.x, g.y + g.d, g.h)], rgba("#78B4FF", 0.05), ink)
+        line([P(g.x + 0.15 * g.w, g.y + g.d, g.h * 0.85), P(g.x + 0.4 * g.w, g.y + g.d, g.h * 0.85)], white(0.25), 1.5)
+    }
+
+    // A beam from an agent's house to the building a session waits on, its dashes running toward it.
+    function drawBeam(beam) {
+        var from = P(beam.from.x, beam.from.y, beam.fromZ), to = P(beam.to.x, beam.to.y, beam.toZ)
+        var points = beamPoints(from, to, U), colour = tone(beam.tone)
+        line(points, rgba(colour, 0.16), 6)
+        line(points, rgba(colour, 0.9), 1.8, [5, 8], -clock * 22)
+        glow(to, U * 0.8, colour, 0.4)
+        dot(to, 2.6, colour)
+    }
+
     // MARK: The power yard
 
     // A solar panel on two short legs, tilted toward the viewer: one cell per core, or four for a panel that
@@ -4252,6 +4362,15 @@ function paint(c, scene, view, clock, hovered, opened, leaving, guide, layer, cl
         }
         yard = plot.turbines || []
         for (j = 0; j < yard.length; j++) standing.push({ depth: yard[j].x + yard[j].y, kind: "turbine", what: yard[j], dim: !plot.online })
+        yard = plot.houses || []
+        for (j = 0; j < yard.length; j++) {
+            var hb2 = yard[j].block, glass = yard[j].glass
+            if (glass) {
+                standing.push({ depth: glass.x + glass.y, kind: "glassFloor", what: glass })
+                standing.push({ depth: glass.x + glass.y + glass.w + glass.d, kind: "glassFront", what: glass })
+            }
+            standing.push({ depth: hb2.x + hb2.y + hb2.w / 2 + hb2.d / 2, kind: "house", what: yard[j] })
+        }
     }
     for (i = 0; i < scene.buildings.length; i++) {
         standing.push({ depth: scene.buildings[i].x + scene.buildings[i].y, kind: "building", what: scene.buildings[i] })
@@ -4265,12 +4384,16 @@ function paint(c, scene, view, clock, hovered, opened, leaving, guide, layer, cl
         else if (item.kind === "panel") drawPanel(item.what, item.dim)
         else if (item.kind === "cache") drawCache(item.what, item.dim)
         else if (item.kind === "turbine") drawTurbine(item.what, item.dim)
+        else if (item.kind === "house") drawHouse(item.what)
+        else if (item.kind === "glassFloor") glassFloor(item.what)
+        else if (item.kind === "glassFront") glassFront(item.what)
         else if (item.kind === "guide") {
             var foot = P(item.what.x, item.what.y, 0)
             drawGizmo(c, foot[0], foot[1], U * guideSize, clock, item.what.walking, item.what.facing, item.what.speaking)
         }
         else drawBuilding(item.what)
     }
+    for (i = 0; i < (scene.beams || []).length; i++) drawBeam(scene.beams[i])
     if (layer === "scene") return
     yardTags()
     labels()

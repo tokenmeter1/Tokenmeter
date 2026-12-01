@@ -18,7 +18,7 @@ for word in "$@"; do
   esac
 done
 app="$project_dir/Tokenmeter.app"
-version=${APP_VERSION:-0.9.14}
+version=${APP_VERSION:-0.9.15}
 build=${APP_BUILD:-1}
 
 # SwiftUI's @State is a compiler macro in the macOS 26 SDK. The Command Line Tools ship that SDK without
