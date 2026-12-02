@@ -55,6 +55,13 @@ extension Tests {
         equal(CampusAgents.sites(running: [], recent: [], now: now.addingTimeInterval(CampusAgents.keptFor + 60), known: sites,
                                  locate: place, target: target).count, 0, "and lose them after hours of nothing")
 
+        var proxied = item("tool", agent: "goose", session: "g1", name: "find", server: "search", ago: 2)
+        proxied.via = "mcp-proxy"
+        expect(!CampusAgents.sites(running: [proxied], recent: [], now: now, locate: place, target: target).contains { $0.agent == "goose" },
+               "an MCP Proxy's call alone builds no house: the proxy may stand on the tool's machine")
+        equal(CampusAgents.sites(running: running + [proxied], recent: recent, now: now, locate: place, target: target).map(\.agent),
+              sites.map(\.agent), "nor changes the others")
+
         // Where a request's server is.
         equal(CampusAgents.hostPort("studio.local:8000")?.host, "studio.local", "a server key's host")
         equal(CampusAgents.hostPort("[::1]:8080")?.port, 8080, "and port, IPv6 too")

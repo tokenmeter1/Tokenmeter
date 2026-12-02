@@ -66,6 +66,9 @@ enum CampusAgents {
         func note(_ item: AgentLive.Item, running: Bool) {
             guard let place = locate(item) else { return }
             let key = Key(plot: place.plot, agent: item.agent, machine: place.machine)
+            // An MCP Proxy's call alone doesn't say where the agent runs (the proxy may be on the tool's machine):
+            // it lights a house the agent's own reports built, and builds none.
+            if sites[key] == nil, !item.via.contains("reporter") { return }
             if sites[key] == nil {
                 sites[key] = AgentSite(plot: place.plot, agent: item.agent, place: place.place, machine: place.machine, sessions: [],
                                        lastSeen: item.end ?? item.start)
@@ -76,8 +79,12 @@ enum CampusAgents {
             if !(sessionOrder[key] ?? []).contains(session) { sessionOrder[key, default: []].append(session) }
             if running { runs[key, default: [:]][session, default: []].append(item) } else { ended[key, default: [:]][session, default: []].append(item) }
         }
-        for item in running { note(item, running: true) }
-        for item in recent where now.timeIntervalSince(item.end ?? item.start) < keptFor { note(item, running: false) }
+        let lately = recent.filter { now.timeIntervalSince($0.end ?? $0.start) < keptFor }
+        // The agents' own reports first, so a proxy's call finds the house they built.
+        for item in running where item.via.contains("reporter") { note(item, running: true) }
+        for item in lately where item.via.contains("reporter") { note(item, running: false) }
+        for item in running where !item.via.contains("reporter") { note(item, running: true) }
+        for item in lately where !item.via.contains("reporter") { note(item, running: false) }
 
         for key in order {
             guard var site = sites[key] else { continue }
