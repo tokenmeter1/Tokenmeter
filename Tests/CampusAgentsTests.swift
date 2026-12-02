@@ -116,6 +116,13 @@ extension Tests {
         expect(scene.legend.contains { $0.label.hasPrefix("A house") }, "the legend says what a house is")
         expect(houses[0].sub.contains("waiting on qwen3"), "the hover card says what each session does")
 
+        let plot = scene.plots[0]
+        expect(houses.allSatisfy { ($0.glass ?? $0.block).x + ($0.glass ?? $0.block).w <= plot.x + plot.width
+            && ($0.glass ?? $0.block).y + ($0.glass ?? $0.block).d <= plot.y + plot.depth }, "the houses stand on the plot")
+        let standing = scene.buildings.map(\.block) + plot.towers.map(\.block)
+        expect(plot.trees.allSatisfy { tree in !houses.contains { ($0.glass ?? $0.block).holds(tree, pad: 0.2) } && !standing.contains { $0.holds(tree, pad: 0.2) } },
+               "no tree grows in a house")
+
         let view = CampusProjection(scene: scene, width: 1100, height: 640)
         var painter = CampusPainter(scene: scene, view: view, clock: 2)
         let inks = painter.paint()
