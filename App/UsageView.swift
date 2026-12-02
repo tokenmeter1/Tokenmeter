@@ -95,15 +95,38 @@ struct UsageView: View {
         }
     }
 
-    /// The time range buttons, and the dates the chosen range covers.
+    /// The time range buttons, and the dates the chosen range covers. One line when the page is wide enough; when
+    /// it is not, the dates, machine and share buttons go on a second line under the range buttons, so nothing is
+    /// squeezed into tall, empty boxes.
     private func rangeBar(_ history: UsageHistory) -> some View {
-        HStack(spacing: 12) {
-            Picker("Time Range", selection: rangePicked) {
-                ForEach(UsageRange.allCases) { Text($0.title).tag($0) }
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) {
+                rangePicker
+                Spacer(minLength: 0)
+                rangeTools(history)
             }
-            .pickerStyle(.segmented).labelsHidden().fixedSize()
-            Spacer(minLength: 0)
+            VStack(alignment: .leading, spacing: 8) {
+                rangePicker
+                HStack(spacing: 12) {
+                    Spacer(minLength: 0)
+                    rangeTools(history)
+                }
+            }
+        }
+    }
+
+    private var rangePicker: some View {
+        Picker("Time Range", selection: rangePicked) {
+            ForEach(UsageRange.allCases) { Text($0.title).tag($0) }
+        }
+        .pickerStyle(.segmented).labelsHidden().fixedSize()
+    }
+
+    /// The dates the range covers, the machine picker and the share buttons, each at its own natural size.
+    private func rangeTools(_ history: UsageHistory) -> some View {
+        HStack(spacing: 12) {
             Text(span(history)).font(.sized(.caption)).foregroundStyle(.secondary).monospacedDigit().lineLimit(1)
+                .fixedSize()
             if engine == nil {
                 MachinePicker(selection: $machine)
                 ShareButton(kind: "usage", params: ["range": range.rawValue, "machine": machine])
@@ -111,6 +134,7 @@ struct UsageView: View {
                 if hasBattery { ShareButton(kind: "battery", title: "Share On Battery") }
             }
         }
+        .fixedSize()
     }
 
     /// "Since Mar 24, 2026", "Nov 4 – Nov 10, 2026", "Nov 10, 2026".
