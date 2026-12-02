@@ -21,6 +21,9 @@ struct AgentSite: Codable, Equatable, Sendable {
         var target = ""
         /// A subagent's work in the session, drawn as an annex rather than a window.
         var subagent = false
+        /// The workshops of MCP calls that ended in the last few seconds (`CampusAgents.toolLinger`), whose beams
+        /// stay a moment: most calls take a second or less, which a campus built every few seconds would miss.
+        var lately: [String] = []
     }
 
     /// The plot of the machine it runs on.
@@ -43,6 +46,8 @@ enum CampusAgents {
     /// An agent's house stays this long after it last did anything, so the plot doesn't change shape every time
     /// the user pauses.
     static let keptFor: TimeInterval = 6 * 3600
+    /// How long the beam of an MCP call that ended stays up.
+    static let toolLinger: TimeInterval = 8
 
     /// Where an item's agent runs on the campus.
     struct Place: Equatable {
@@ -79,12 +84,12 @@ enum CampusAgents {
             if !(sessionOrder[key] ?? []).contains(session) { sessionOrder[key, default: []].append(session) }
             if running { runs[key, default: [:]][session, default: []].append(item) } else { ended[key, default: [:]][session, default: []].append(item) }
         }
-        let lately = recent.filter { now.timeIntervalSince($0.end ?? $0.start) < keptFor }
+        let kept = recent.filter { now.timeIntervalSince($0.end ?? $0.start) < keptFor }
         // The agents' own reports first, so a proxy's call finds the house they built.
         for item in running where item.via.contains("reporter") { note(item, running: true) }
-        for item in lately where item.via.contains("reporter") { note(item, running: false) }
+        for item in kept where item.via.contains("reporter") { note(item, running: false) }
         for item in running where !item.via.contains("reporter") { note(item, running: true) }
-        for item in lately where !item.via.contains("reporter") { note(item, running: false) }
+        for item in kept where !item.via.contains("reporter") { note(item, running: false) }
 
         for key in order {
             guard var site = sites[key] else { continue }
@@ -94,6 +99,14 @@ enum CampusAgents {
                 let sub = session.hasPrefix("sub|")
                 let id = sub ? String(session.dropFirst(4)) : session
                 let project = (live + done).compactMap(\.project).first ?? ""
+                // The MCP calls that just ended, newest first, each workshop once.
+                var lately: [String] = []
+                for call in done.filter({ $0.kind == "tool" && $0.server != nil && now.timeIntervalSince($0.end ?? $0.start) < toolLinger })
+                    .sorted(by: { ($0.end ?? $0.start) > ($1.end ?? $1.start) }) {
+                    let workshop = target(call, place)
+                    if !workshop.isEmpty, !lately.contains(workshop) { lately.append(workshop) }
+                }
+                let before = site.sessions.count
                 // What it does now: the call it started last, a model's or a tool's, else its task if one runs.
                 if let call = live.filter({ $0.kind != "task" }).max(by: { $0.start < $1.start }) {
                     var found = AgentSite.Session(id: id, project: project, state: "inside", doing: call.name,
@@ -118,6 +131,9 @@ enum CampusAgents {
                     let lastTask = done.filter { $0.kind == "task" }.max { ($0.end ?? $0.start) < ($1.end ?? $1.start) }
                     site.sessions.append(AgentSite.Session(id: id, project: project, state: lastTask?.ok == false ? "failed" : "you",
                                                            seconds: max(0, now.timeIntervalSince(last.end ?? last.start))))
+                }
+                if site.sessions.count > before {
+                    site.sessions[site.sessions.count - 1].lately = lately.filter { $0 != site.sessions[site.sessions.count - 1].target }
                 }
             }
             sites[key] = site
