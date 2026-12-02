@@ -62,6 +62,15 @@ extension Tests {
         equal(CampusAgents.sites(running: running + [proxied], recent: recent, now: now, locate: place, target: target).map(\.agent),
               sites.map(\.agent), "nor changes the others")
 
+        // An MCP call of a second is over before the campus is built again: its beam stays a moment.
+        let quick = [item("step", agent: "goose", session: "g2", name: "qwen3", server: "localhost:8080", ago: 1),
+                     item("tool", agent: "goose", session: "g2", name: "find", server: "search", ago: 4, ended: 3),
+                     item("tool", agent: "goose", session: "g2", name: "find", server: "search", ago: 30, ended: 29)]
+        let goose = CampusAgents.sites(running: [quick[0]], recent: Array(quick.dropFirst()), now: now, locate: place, target: target)
+            .first { $0.agent == "goose" }?.sessions.first
+        equal(goose?.state, "model", "the session waits on its model now")
+        equal(goose?.lately, ["tools|studio"], "and the MCP call it just made keeps its beam a moment; one long over doesn't")
+
         // Where a request's server is.
         equal(CampusAgents.hostPort("studio.local:8000")?.host, "studio.local", "a server key's host")
         equal(CampusAgents.hostPort("[::1]:8080")?.port, 8080, "and port, IPv6 too")
@@ -97,7 +106,7 @@ extension Tests {
             AgentSite(plot: "here", agent: "codex", place: "docker", machine: "dev-box",
                       sessions: [AgentSite.Session(id: "c1", state: "model", target: building)], lastSeen: now),
             AgentSite(plot: "here", agent: "pi", place: "vm", machine: "ubuntu-vm",
-                      sessions: [AgentSite.Session(id: "p1", state: "you", seconds: 120)], lastSeen: now),
+                      sessions: [AgentSite.Session(id: "p1", state: "you", seconds: 120, lately: [building])], lastSeen: now),
         ]
         let scene = CampusScene.of(campus)
         let houses = scene.plots[0].houses
@@ -110,8 +119,9 @@ extension Tests {
         let yard = houses.map { $0.glass ?? $0.block }
         for (one, other) in zip(yard, yard.dropFirst()) { expect(one.y + one.d <= other.y, "houses stand one behind the other, apart") }
         expect(scene.plots[0].tags.contains { $0.text == "Codex" && $0.second.hasPrefix("Docker · dev-box") }, "each has its name on the ground")
-        equal(scene.beams.map(\.target), [building, building], "beams go to the model, one per house; none for the Bash run or the workshop that isn't there")
-        equal(scene.beams.map(\.tone), ["violet", "violet"], "violet for a model")
+        equal(scene.beams.map(\.target), [building, building, building],
+              "beams go to the model, one per house; none for the Bash run or the workshop that isn't there; one stays for a call just over, its window unlit or not")
+        equal(scene.beams.map(\.tone), ["violet", "violet", "teal"], "violet for a model, teal for an MCP call")
         expect(scene.busy, "a beam is something moving")
         expect(scene.legend.contains { $0.label.hasPrefix("A house") }, "the legend says what a house is")
         expect(houses[0].sub.contains("waiting on qwen3"), "the hover card says what each session does")
@@ -129,7 +139,7 @@ extension Tests {
         let words = inks.compactMap { ink -> String? in if case .text(_, let words, _, _, _, _) = ink { return words }; return nil }
         expect(words.contains("CC") && words.contains("CX") && words.contains("PI"), "each house has its mark")
         let dashed = inks.filter { ink in if case .shape(let points, false, _, _, _, let dash, _) = ink { return points.count == 25 && dash == [5, 8] }; return false }
-        equal(dashed.count, 2, "and each beam its running dashes")
+        equal(dashed.count, 3, "and each beam its running dashes")
         let top = houses[0].top()
         let tip = view.point(top.spot.x, top.spot.y, top.z)
         expect(view.part(at: (tip.x, tip.y + 12), in: scene)?.title == "Claude Code", "hovering a house names its agent")

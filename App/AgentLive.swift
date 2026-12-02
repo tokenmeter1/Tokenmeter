@@ -140,23 +140,25 @@ final class AgentLiveStore {
 
     private func take(_ report: AgentReport, now: Date) {
         guard now.timeIntervalSince(report.time) < Self.openLimit else { return }
+        // The agent's own list of MCP servers, so "mcp__kagi_search_web" splits as kagi_search + web, not kagi.
+        let servers = report.tool.isEmpty ? [] : ToolServerStore.shared.lists.filter { $0.agent == report.agent }.flatMap { $0.servers.map(\.name) }
         let session = report.session
         let sub: Bool? = report.subagent ? true : nil
         switch report.event {
         case .toolStart:
-            started(AgentLive.Item(kind: "tool", agent: report.agent, session: session, name: Self.toolName(report.tool).name,
-                                   server: Self.toolName(report.tool).server, start: report.time, via: "reporter", subagent: sub,
+            started(AgentLive.Item(kind: "tool", agent: report.agent, session: session, name: Self.toolName(report.tool, servers: servers).name,
+                                   server: Self.toolName(report.tool, servers: servers).server, start: report.time, via: "reporter", subagent: sub,
                                    key: Self.callKey(report)))
         case .toolEnd:
             let begun = running[Self.callKey(report)]
-            var item = AgentLive.Item(kind: "tool", agent: report.agent, session: session, name: Self.toolName(report.tool).name,
-                                      server: Self.toolName(report.tool).server, start: begun?.start ?? report.time, end: report.time,
+            var item = AgentLive.Item(kind: "tool", agent: report.agent, session: session, name: Self.toolName(report.tool, servers: servers).name,
+                                      server: Self.toolName(report.tool, servers: servers).server, start: begun?.start ?? report.time, end: report.time,
                                       ok: report.ok ?? true, via: "reporter", subagent: sub, key: Self.callKey(report))
             if begun == nil { item.start = report.time }
             ended(item)
         case .toolCall:
             // The proxy files a call at its end, with how long it took.
-            let name = Self.toolName(report.tool)
+            let name = Self.toolName(report.tool, servers: servers)
             let start = report.time.addingTimeInterval(-(report.durationMs ?? 0) / 1000)
             // The agent's reporter, if it has one, ends its own view of the call when its answer reaches the agent.
             let proxyKey = "proxy|\(name.server ?? "")|\(report.rpc)"
@@ -220,8 +222,8 @@ final class AgentLiveStore {
     }
 
     /// The tool's own name and its MCP server, from the agent's name for it ("mcp__search__find").
-    static func toolName(_ tool: String) -> (name: String, server: String?) {
-        if let split = MCPTools.split(tool: tool, servers: []) { return (split.tool, split.server) }
+    static func toolName(_ tool: String, servers: [String] = []) -> (name: String, server: String?) {
+        if let split = MCPTools.split(tool: tool, servers: servers) { return (split.tool, split.server) }
         return (tool, nil)
     }
 

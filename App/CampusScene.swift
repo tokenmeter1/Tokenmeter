@@ -158,6 +158,8 @@ struct CampusScene: Encodable, Equatable {
             var text: String
             /// The building it waits on, which its beam goes to; "" for none.
             var target = ""
+            /// The workshops of MCP calls that just ended, whose teal beams stay a moment.
+            var lately: [String] = []
         }
         var id: String
         var plot: String
@@ -1176,10 +1178,11 @@ extension CampusScene {
             let lines = main.prefix(mostWindows).map { session in
                 House.Window(tone: agentTone(session.state), lit: online && session.state != "you",
                              text: (session.project.isEmpty ? "Session" : session.project) + ": " + agentDoing(session),
-                             target: session.target)
+                             target: session.target, lately: session.lately)
             }
             let annexes = subs.prefix(mostAnnexes).map { session in
-                House.Window(tone: agentTone(session.state), lit: online, text: "Subagent: " + agentDoing(session), target: session.target)
+                House.Window(tone: agentTone(session.state), lit: online, text: "Subagent: " + agentDoing(session), target: session.target,
+                             lately: session.lately)
             }
             var block: Block, glass: Block? = nil, roof = 0.42
             switch shape {
@@ -1232,13 +1235,17 @@ extension CampusScene {
         for plot in scene.plots where plot.online {
             for house in plot.houses {
                 let lights = house.windows.map { ($0, nil as Int?) } + house.annexes.enumerated().map { ($0.element, $0.offset as Int?) }
-                for (window, annex) in lights where window.lit && !window.target.isEmpty {
-                    guard let building = buildings[window.target], building.art != "dark" else { continue }
-                    let from = house.top(annex: annex), b = building.block
-                    // One beam per house and building: two sessions waiting on one model share it.
-                    guard !found.contains(where: { $0.house == house.id && $0.target == building.id && $0.tone == window.tone }) else { continue }
-                    found.append(Beam(house: house.id, target: building.id, from: from.spot, fromZ: from.z,
-                                      to: b.middle, toZ: b.h, tone: window.tone))
+                for (window, annex) in lights {
+                    // What it waits on now, then the MCP calls that just ended (teal, for a moment).
+                    let aims = (window.lit && !window.target.isEmpty ? [(window.target, window.tone)] : []) + window.lately.map { ($0, "teal") }
+                    for (target, tone) in aims {
+                        guard let building = buildings[target], building.art != "dark" else { continue }
+                        let from = house.top(annex: annex), b = building.block
+                        // One beam per house and building: two sessions waiting on one model share it.
+                        guard !found.contains(where: { $0.house == house.id && $0.target == building.id }) else { continue }
+                        found.append(Beam(house: house.id, target: building.id, from: from.spot, fromZ: from.z,
+                                          to: b.middle, toZ: b.h, tone: tone))
+                    }
                 }
             }
         }
