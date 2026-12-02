@@ -74,14 +74,36 @@ struct PerformanceView: View {
         }
     }
 
+    /// One line when the page is wide enough; otherwise the request count, pickers and Share go on a second line
+    /// under the range buttons, so nothing is squeezed.
     private func rangeBar(_ analysis: RequestAnalysis, servers: [RequestServers.Choice], shown: String) -> some View {
-        HStack(spacing: 12) {
-            Picker("Time Range", selection: rangePicked) {
-                ForEach(UsageRange.allCases) { Text($0.title).tag($0) }
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) {
+                rangePicker
+                Spacer(minLength: 0)
+                rangeTools(analysis, servers: servers, shown: shown)
             }
-            .pickerStyle(.segmented).labelsHidden().fixedSize()
-            Spacer(minLength: 0)
+            VStack(alignment: .leading, spacing: 8) {
+                rangePicker
+                HStack(spacing: 12) {
+                    Spacer(minLength: 0)
+                    rangeTools(analysis, servers: servers, shown: shown)
+                }
+            }
+        }
+    }
+
+    private var rangePicker: some View {
+        Picker("Time Range", selection: rangePicked) {
+            ForEach(UsageRange.allCases) { Text($0.title).tag($0) }
+        }
+        .pickerStyle(.segmented).labelsHidden().fixedSize()
+    }
+
+    private func rangeTools(_ analysis: RequestAnalysis, servers: [RequestServers.Choice], shown: String) -> some View {
+        HStack(spacing: 12) {
             Text("\(analysis.all.requests.formatted()) requests").font(.sized(.caption)).foregroundStyle(.secondary).monospacedDigit()
+                .lineLimit(1)
             if !servers.isEmpty {
                 Picker("Server", selection: Binding(get: { shown }, set: { server = $0 })) {
                     Text("All Servers").tag("")
@@ -93,6 +115,7 @@ struct PerformanceView: View {
             MachinePicker(selection: $machine)
             ShareButton(kind: "speed", params: ["range": range.rawValue], title: "Share Speed")
         }
+        .fixedSize()
     }
 
     private func tiles(_ analysis: RequestAnalysis) -> some View {
