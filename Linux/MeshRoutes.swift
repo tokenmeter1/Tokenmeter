@@ -17,7 +17,7 @@ enum MeshRoutes {
     @MainActor static var relayed: Set<String> {
         ["/status", "/metrics", SharedHistory.path, MachineHistory.path, SharedInsights.path, SharedRoom.path,
          "/mesh/update", "/mesh/update/package", "/mesh/tools/process", "/mesh/setup/map", "/mesh/models",
-         BenchMesh.path]
+         BenchMesh.path, "/agents/live"]
     }
 
     @MainActor static func start(port: Int) {

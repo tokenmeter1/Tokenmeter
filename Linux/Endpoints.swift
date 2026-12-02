@@ -38,6 +38,9 @@ final class StatusEndpoint {
                                            // The web dashboard's files, so a browser that isn't paired yet gets the
                                            // sign-in page (they hold no figures; the pages behind it ask as a viewer).
                                            .union(ViewerLogic.webPaths)
+    /// What another member of the mesh may also read when it signs the request: its own agents, which the Agents
+    /// Live card and the Machine Room's agent houses show beside this machine's (`AgentLiveMesh`).
+    static let memberPaths: Set<String> = ["/agents/live"]
 
     /// A request from another machine as the routes should see it: marked as a viewer's when a paired viewer
     /// signed it (or sent its cookie) for a page it may read, refused when a viewer asks for any other page. A
@@ -146,7 +149,8 @@ final class StatusEndpoint {
         // A change (a proxy added, a setting, an agent's report) shows in the feed at once, not after the pause.
         if request.method.uppercased() != "GET" { feedCache.removeAll() }
         if request.method.uppercased() == "GET", !["local", "viewer"].contains(request.headers[LocalServer.peerHeader] ?? ""),
-           !Self.sharedPaths.contains(request.path) {
+           !Self.sharedPaths.contains(request.path),
+           !(Self.memberPaths.contains(request.path) && MeshStore.shared.member(signing: request) != nil) {
             return .text("Other machines can read /status and /metrics only.\n", code: 403)
         }
         if let handler = routes["\(request.method.uppercased()) \(request.path)"] {
@@ -594,7 +598,8 @@ extension TokenmeterService {
         // What coding agents are running now: tool calls and model requests, each tool late past its usual time.
         // `own=1`: this machine's agents only, as another member asks for them; else every member's.
         endpoint.route("GET", "/agents/live") { request in
-            let own = request.query.split(separator: "&").contains("own=1")
+            // Another member is given this machine's own agents only, never what this machine was given.
+            let own = request.query.split(separator: "&").contains("own=1") || !["local", "viewer"].contains(request.headers[LocalServer.peerHeader] ?? "")
             return LocalResponse(body: (try? StatusReport.encode(AgentLiveSource.answer(everywhere: !own))) ?? Data("{}".utf8))
         }
         // Connect an Agent: the model's address from where the agent runs, and the live checks.

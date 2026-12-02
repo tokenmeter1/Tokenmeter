@@ -58,6 +58,9 @@ EOF
 curl -sf -m 10 $ada/v1/agent-reports --data-binary @"$work/agent" >/dev/null || fail "ada didn't take the reports"
 curl -sf -m 10 $bo/v1/agent-reports --data-binary @"$work/server" >/dev/null || fail "bo didn't take its proxy's call"
 ! grep -rqs '"mcp-1"' "$work/ada" "$work/bo" || fail "an MCP session was written down as the server gave it"
+# bo sees ada's agent too (Agents Live and the Machine Room's agent houses ask the other members), on ada's plot.
+until_is $bo/agents/live 'sorted(set(i["agent"] for i in d["recent"] if i.get("member")))' "['test-agent']" "bo doesn't see ada's agent"
+until_is $bo/room/campus '[(a["agent"], a["plot"] != "here") for a in d.get("campus", d).get("agents", [])]' "[('test-agent', True)]" "bo's Machine Room has no house for ada's agent"
 
 session() { # url
     id=$(curl -sf "$1/xray?days=1" | field '[s["id"] for s in d["sessions"] if s["name"] == "test-agent"][0]') || return 1
