@@ -274,8 +274,35 @@ extension Tests {
         expect(mac.turbines.allSatisfy { $0.title.hasPrefix("GPU") }, "named after the GPU")
         expect(mac.turbines[4].sub.contains("GPU cores 33–40"), "the last turbine's cores")
         equal(Set(mac.turbines.map(\.spin)).count, 1, "a GPU's turbines turn together")
-        let lastPanel = mac.panels.map { $0.x + $0.w }.max() ?? 0
-        expect(mac.turbines.allSatisfy { $0.x > lastPanel }, "the wind farm stands past the solar field")
+        let lastPanel = mac.panels.map { $0.x + $0.w }.max() ?? 0, frontPanel = mac.panels.map { $0.y + $0.d }.max() ?? 0
+        expect(mac.turbines.allSatisfy { $0.x > lastPanel || $0.y > frontPanel + 1 }, "the wind farm stands past the solar field, or in a row in front of it")
+
+        // The yard is laid in rows to fit beside the buildings, rather than one long row stretching the plot out to
+        // one side.
+        let studio = yard(cores: 32, kinds: Array(repeating: "E", count: 8) + Array(repeating: "P", count: 24), gpuCores: 80).plot
+        let parts = studio.panels.map { CampusScene.Block(x: $0.x, y: $0.y, w: $0.w, d: $0.d, h: 0) }
+            + studio.turbines.map { CampusScene.Block(x: $0.x - 0.3, y: $0.y - 0.3, w: 0.6, d: 0.6, h: 0) }
+        expect(parts.allSatisfy { $0.x >= studio.x && $0.x + $0.w <= studio.x + studio.width && $0.y + $0.d <= studio.y + studio.depth },
+               "every row on the plot")
+        let rowed = CampusScene.shelve([CampusScene.YardSection(width: 4, depth: 2, gap: 0.5), CampusScene.YardSection(width: 4, depth: 2, gap: 0.5),
+                                        CampusScene.YardSection(width: 4, depth: 1, gap: 0.5)], bare: 5.5, band: nil, ground: 6)
+        let oneRow: Double = 14.2 * 8.9 // 0.6 + three sections of 4 + two gaps of 0.5 + 0.6, by 6 + 2 + 0.9
+        let rowedArea: Double = rowed.width * (6 + rowed.depth)
+        expect(rowedArea < oneRow && Set(rowed.placed.map(\.y)).count > 1, "rows when they leave a smaller plot")
+        let laidOut = rowed.placed.map { CampusScene.Block(x: $0.x, y: $0.y, w: $0.section.width, d: $0.section.depth, h: 0) }
+        let apart = laidOut.enumerated().allSatisfy { index, one in
+            laidOut.dropFirst(index + 1).allSatisfy { other in
+                one.x + one.w <= other.x || other.x + other.w <= one.x || one.y + one.d <= other.y || other.y + other.d <= one.y
+            }
+        }
+        expect(apart, "no part of the yard stands on another")
+        let single = CampusScene.shelve([CampusScene.YardSection(width: 2, depth: 2, gap: 0.5), CampusScene.YardSection(width: 2, depth: 2, gap: 0.5)],
+                                        bare: 8, band: nil, ground: 6)
+        equal(Set(single.placed.map(\.y)), [0], "a yard that fits beside the buildings stays one row")
+        equal(single.width, 8, "and leaves the plot as wide as its buildings")
+        let stepped = CampusScene.shelve([CampusScene.YardSection(width: 3, depth: 2, gap: 0.5), CampusScene.YardSection(width: 3, depth: 2, gap: 0.5)],
+                                         bare: 5.5, band: (1.0, 2.5), ground: 6)
+        expect(stepped.placed.allSatisfy { $0.x >= 2.5 || $0.x + $0.section.width <= 1.0 }, "every row steps over the road to the front edge")
 
         // An X3D chip: the chiplet on the 3D V-Cache raised on its cache, with a battery beside it.
         let x3d = yard(cores: 32, groups: [MachineStats.CoreGroup(name: "CCD 0", kind: "V", cacheMB: 96, cores: (0..<8).map { [$0, $0 + 16] }),

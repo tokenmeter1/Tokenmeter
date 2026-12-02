@@ -758,19 +758,15 @@ extension CampusScene {
             sections.append(houses)
         }
         let roadBand = frontRow || standsBehind ? (gate - Plan.roadDepth / 2 - 0.35, gate + Plan.roadDepth / 2 + 0.35) : nil
-        var yardCursor = 0.6
-        var placedSections: [(x: Double, section: YardSection)] = []
-        for section in sections {
-            if let band = roadBand, yardCursor < band.1, yardCursor + section.width > band.0 { yardCursor = band.1 }
-            placedSections.append((yardCursor, section))
-            yardCursor += section.width + section.gap
-        }
-        let yardEnd = placedSections.last.map { $0.x + $0.section.width + 0.5 } ?? 0
-        let width = max(5.5, backEnd + (spine ? 2.3 : standsBehind ? 0.4 : 0.7), (rowEnds.max() ?? 0) + 0.6,
-                        frontRow ? gate + 1.0 : 0, yardEnd)
+        // The ground the buildings, towers and roads need; the yard is laid in rows to fit beside them.
+        let bare = max(5.5, backEnd + (spine ? 2.3 : standsBehind ? 0.4 : 0.7), (rowEnds.max() ?? 0) + 0.6,
+                       frontRow ? gate + 1.0 : 0)
         let lastRoad = firstRoad + Double(max(0, counts.count - 1) / 2) * Plan.pitch
         let ground = lastRoad + Plan.roadDepth + (frontRow ? 0.6 + frontDepth + 0.5 : 2.0)
-        let yardDepth = placedSections.map(\.section.depth).max().map { $0 + 0.9 } ?? 0
+        let laid = shelve(sections, bare: bare, band: roadBand, ground: ground)
+        let placedSections = laid.placed
+        let width = laid.width
+        let yardDepth = laid.depth
         let depth = ground + yardDepth
         gate = min(gate, width - 1.0)
         for index in buildings.indices {
@@ -825,8 +821,8 @@ extension CampusScene {
         plot.roads = roads(depth: depth)
 
         // The power yard: each section in its place along the front edge.
-        for (x, section) in placedSections {
-            let y = ground + 0.35
+        for (x, row, section) in placedSections {
+            let y = ground + 0.35 + row
             func at(_ spot: Spot) -> Spot { Spot(x: spot.x + x, y: spot.y + y) }
             plot.panels += section.panels.map { var panel = $0; panel.x += x; panel.y += y; return panel }
             plot.caches += section.caches.map { var cache = $0; cache.block.x += x; cache.block.y += y; return cache }
@@ -877,8 +873,9 @@ extension CampusScene {
             return wanted
         }
         var blocks = buildings.map(\.block) + plot.towers.map(\.block)
-        if yardDepth > 0 {
-            blocks.append(Block(x: 0.3, y: ground, w: max(0, yardEnd - 0.3), d: yardDepth, h: 0))
+        // Each part of the yard with its names in front of it; trees may grow in the ground between them.
+        for (x, row, section) in placedSections {
+            blocks.append(Block(x: x - 0.2, y: ground + 0.15 + row, w: section.width + 0.4, d: section.depth + 1.1, h: 0))
         }
         func clear(_ spot: Spot, depth: Double, roads: [Slab], pad: Double) -> Bool {
             spot.x > 0.3 && spot.x < width - 0.3 && spot.y > 0.3 && spot.y < depth - 0.25
@@ -952,6 +949,9 @@ extension CampusScene {
         static let panelStep = 0.74
         static let panelRow = 0.6
         static let turbineStep = 1.0
+        /// The ground left at the yard's left and right ends, and between one row of it and the next (its names).
+        static let edge = 0.6
+        static let rowGap = 1.8
         /// A machine with this many cores or more shows four cores to a panel; with `bigger` or more, sixteen.
         static let grouped = 64
         static let bigger = 257
@@ -1079,6 +1079,46 @@ extension CampusScene {
             sections.append(section)
         }
         return sections
+    }
+
+    /// The power yard laid along the plot's front edge in rows: a section that would run past the plot's width
+    /// starts a new row in front of the last, stepping over the road down to the front edge. Of the widths from the
+    /// buildings' own to one long row, the one that leaves the smallest plot is kept, so the yard and the agents'
+    /// houses sit close to the buildings instead of stretching the plot out to one side.
+    static func shelve(_ sections: [YardSection], bare: Double, band: (Double, Double)?, ground: Double)
+        -> (placed: [(x: Double, y: Double, section: YardSection)], depth: Double, width: Double) {
+        func lay(_ limit: Double) -> (placed: [(x: Double, y: Double, section: YardSection)], depth: Double, width: Double) {
+            var placed: [(x: Double, y: Double, section: YardSection)] = []
+            var cursor = Yard.edge, row = 0.0, rowDepth = 0.0, right = 0.0, inRow = 0
+            func clearOfRoad(_ x: Double, _ width: Double) -> Double {
+                if let band, x < band.1, x + width > band.0 { return band.1 }
+                return x
+            }
+            for section in sections {
+                var x = clearOfRoad(cursor, section.width)
+                if inRow > 0, x + section.width + Yard.edge > limit {
+                    row += rowDepth + Yard.rowGap
+                    rowDepth = 0
+                    inRow = 0
+                    x = clearOfRoad(Yard.edge, section.width)
+                }
+                placed.append((x, row, section))
+                inRow += 1
+                rowDepth = max(rowDepth, section.depth)
+                right = max(right, x + section.width + Yard.edge)
+                cursor = x + section.width + section.gap
+            }
+            return (placed, placed.isEmpty ? 0 : row + rowDepth + 0.9, max(bare, right))
+        }
+        let longest = lay(.infinity)
+        var best = longest
+        var limit = bare
+        while limit < longest.width {
+            let tried = lay(limit)
+            if tried.width * (ground + tried.depth) < best.width * (ground + best.depth) * 0.95 { best = tried }
+            limit += 0.5
+        }
+        return best
     }
 
     // MARK: The coding agents
