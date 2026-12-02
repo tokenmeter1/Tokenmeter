@@ -33,7 +33,7 @@ struct ShareButton: View {
 
     var body: some View {
         Button { ShareCenter.shared.share(kind, params) } label: {
-            Label(title, systemImage: "square.and.arrow.up").font(.system(size: TextLook.pt(12)))
+            Label(title, systemImage: "square.and.arrow.up").font(.system(size: TextLook.pt(12))).lineLimit(1)
         }
         .buttonStyle(.plain)
         .padding(.horizontal, 10).padding(.vertical, 5)
@@ -41,6 +41,7 @@ struct ShareButton: View {
         .foregroundStyle(RoomColors.ink.opacity(0.85))
         .help("Make a picture of this to post. Names and addresses are left out, and you pick what else goes on it.")
         .accessibilityLabel(title)
+        .fixedSize() // never squeezed: a squeezed row once drew these as tall, empty boxes
     }
 }
 
